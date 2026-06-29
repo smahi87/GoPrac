@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timeline — ETA System Decline</title>
+<style>
+  :root{--ac:#0e7490;--acd:#0c4a6e;--rd:#dc2626;--ok:#16a34a;--okl:#f0fdf4;--bd:#e5e7eb;--bg:#f8fafc;--mu:#6b7280}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:#111}
+  .hdr{background:var(--acd);color:#fff;padding:1.5rem 2rem}
+  .badge{display:inline-block;background:rgba(255,255,255,.18);font-size:10px;font-weight:700;letter-spacing:.8px;padding:2px 10px;border-radius:20px;text-transform:uppercase;margin-bottom:8px}
+  .hdr h1{font-size:17px;font-weight:600;margin-bottom:3px}
+  .hdr p{font-size:12px;opacity:.65}
+  .wrap{max-width:760px;margin:2.5rem auto;padding:0 1.5rem 4rem}
+  .intro{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:1.2rem 1.4rem;margin-bottom:2rem;font-size:13.5px;color:#374151;line-height:1.7}
+  .intro strong{color:var(--acd)}
+  /* TIMELINE */
+  .tl{position:relative;padding:0 0 1rem}
+  .tl::before{content:'';position:absolute;left:50%;top:0;bottom:0;width:2px;background:linear-gradient(to bottom,var(--ac),var(--rd));transform:translateX(-50%)}
+  .tl-item{display:grid;grid-template-columns:1fr 40px 1fr;gap:0;margin-bottom:0;align-items:flex-start;min-height:90px}
+  .tl-date{text-align:right;padding:.5rem 1.5rem .5rem 0;padding-top:.7rem}
+  .tl-month{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;line-height:1}
+  .tl-year{font-size:20px;font-weight:700;line-height:1;margin-top:2px}
+  .tl-item.norm .tl-month{color:var(--ac)}
+  .tl-item.norm .tl-year{color:var(--acd)}
+  .tl-item.crit .tl-month{color:#b91c1c}
+  .tl-item.crit .tl-year{color:#7f1d1d}
+  .tl-conn{display:flex;flex-direction:column;align-items:center;padding-top:.6rem;z-index:1;position:relative}
+  .tl-diamond{width:16px;height:16px;transform:rotate(45deg);border:2.5px solid;background:#fff;flex-shrink:0}
+  .tl-item.norm .tl-diamond{border-color:var(--ac)}
+  .tl-item.crit .tl-diamond{border-color:var(--rd);background:#fef2f2}
+  .tl-item.milestone .tl-diamond{background:var(--ac);border-color:var(--ac)}
+  .tl-content{padding:.5rem 0 .5rem 1.5rem;padding-top:.55rem}
+  .tl-title{font-size:13.5px;font-weight:700;margin-bottom:5px;line-height:1.3}
+  .tl-item.norm .tl-title{color:var(--acd)}
+  .tl-item.crit .tl-title{color:#7f1d1d}
+  .tl-item.milestone .tl-title{color:var(--ok)}
+  .tl-body{font-size:12.5px;color:#4b5563;line-height:1.6}
+  .tl-tag{display:inline-block;font-size:10px;padding:1px 7px;border-radius:20px;font-weight:600;margin-top:5px}
+  .tl-item.norm .tl-tag{background:#e0f2fe;color:#0369a1}
+  .tl-item.crit .tl-tag{background:#fee2e2;color:#b91c1c}
+  .tl-item.milestone .tl-tag{background:#dcfce7;color:#15803d}
+  .tl-spacer{height:16px;grid-column:2;position:relative}
+  .sep{border:none;border-top:1px solid var(--bd);margin:2rem 0}
+  /* QUESTIONS */
+  .qs-hdr{font-size:13px;font-weight:700;color:var(--acd);margin-bottom:1rem;text-transform:uppercase;letter-spacing:.6px}
+  .qwrap{margin-bottom:1rem}
+  .qcard{background:#fff;border:1px solid var(--bd);border-radius:9px;overflow:hidden}
+  .qnum-row{padding:.85rem 1.2rem;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--bd);background:#f8fafc}
+  .qnum{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+  .qnum.pend{background:#e0f2fe;color:#0369a1;border:1.5px solid #7dd3fc}
+  .qnum.ans{background:var(--okl);color:var(--ok)}
+  .qtxt-s{font-size:13.5px;font-weight:600;color:#111;flex:1;line-height:1.4}
+  .qbody{padding:1.1rem 1.2rem;display:none}
+  .qbody.open{display:block}
+  .qbox{background:#f0f9ff;border:1px solid #bae6fd;border-radius:7px;padding:.85rem 1rem;margin-bottom:.9rem;font-size:13.5px;color:#0c4a6e;line-height:1.62;font-weight:500}
+  .hint{font-size:12.5px;color:var(--mu);line-height:1.55;margin-bottom:.9rem;font-style:italic}
+  .vsec{border:1.5px dashed var(--bd);border-radius:8px;padding:1rem 1.1rem}
+  .vlbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--mu);margin-bottom:7px}
+  .brec{background:var(--ac);color:#fff;border:none;padding:.58rem 1.1rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .brec:hover{opacity:.88}
+  .bstp{background:#dc2626;color:#fff;border:none;padding:.58rem 1.1rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .rst{display:none;align-items:center;gap:9px;flex-wrap:wrap}
+  .rdot{width:10px;height:10px;border-radius:50%;background:#dc2626;animation:pp 1s infinite}
+  @keyframes pp{0%,100%{opacity:1}50%{opacity:.2}}
+  .rtm{font-size:13px;font-weight:700;color:#dc2626;font-family:monospace;min-width:36px}
+  .rlb{font-size:12.5px;color:#dc2626}
+  .ast{display:none;align-items:center;gap:9px;background:var(--okl);border:1px solid #bbf7d0;border-radius:7px;padding:.75rem .9rem}
+  .attl{font-size:13px;font-weight:600;color:var(--ok);margin-bottom:1px}
+  .adur{font-size:11px;color:#4ade80;margin-bottom:5px}
+  .brrec{background:none;border:1px solid #86efac;color:var(--ok);padding:2px 8px;border-radius:5px;font-size:11px;cursor:pointer}
+  .bnxt{background:var(--ac);color:#fff;border:none;padding:.6rem 1.3rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;margin-top:.9rem;display:flex;align-items:center;gap:7px}
+  .bnxt:disabled{background:#d1d5db;cursor:not-allowed}
+  .bnxt:not(:disabled):hover{opacity:.88}
+  .done{background:var(--okl);border:1.5px solid #86efac;border-radius:10px;padding:1.25rem;text-align:center;display:none;margin-top:1rem}
+  .done h3{font-size:15px;color:var(--ok);margin-bottom:5px}
+  .done p{font-size:13px;color:#166534;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div class="badge">Intermediate · Timeline-Based Incident</div>
+  <h1>Food Delivery ETA — 12-Month System Decline</h1>
+  <p>Food Tech Platform &nbsp;·&nbsp; Incident Reconstruction &nbsp;·&nbsp; Root Cause Analysis</p>
+</div>
+
+<div class="wrap">
+  <div class="intro">The timeline below reconstructs how a food delivery platform's ETA accuracy declined from <strong>91% on-time</strong> at launch to <strong>54% on-time</strong> over 12 months. Study the sequence of events, then answer the five questions below using verbal responses.</div>
+
+  <div class="tl">
+
+    <div class="tl-item norm">
+      <div class="tl-date"><div class="tl-month">March</div><div class="tl-year">2024</div></div>
+      <div class="tl-conn"><div class="tl-diamond"></div></div>
+      <div class="tl-content"><div class="tl-title">ETA Model v1.0 Deployed</div><div class="tl-body">Rule-based model goes live. ETA calculated as distance ÷ average zone speed + fixed category prep time. Accuracy at launch: 91% of deliveries within 5 minutes of predicted ETA.</div><span class="tl-tag">Launch</span></div>
+    </div>
+
+    <div class="tl-item norm">
+      <div class="tl-date"><div class="tl-month">June</div><div class="tl-year">2024</div></div>
+      <div class="tl-conn"><div class="tl-diamond"></div></div>
+      <div class="tl-content"><div class="tl-title">Platform Expands to 8 New Cities</div><div class="tl-body">Order volume triples. New cities include dense urban zones with different traffic patterns. ETA model not retrained for new zones — category averages from original 3 cities applied across all 11.</div><span class="tl-tag">Expansion</span></div>
+    </div>
+
+    <div class="tl-item norm">
+      <div class="tl-date"><div class="tl-month">August</div><div class="tl-year">2024</div></div>
+      <div class="tl-conn"><div class="tl-diamond"></div></div>
+      <div class="tl-content"><div class="tl-title">Monsoon Season Begins</div><div class="tl-body">Heavy rain increases travel time by 35–60% in affected zones. Weather is not a feature in the ETA model. Support tickets increase 18% above baseline. Engineering team not alerted — ticket volume still within normal range.</div><span class="tl-tag">Weather event</span></div>
+    </div>
+
+    <div class="tl-item crit">
+      <div class="tl-date"><div class="tl-month">October</div><div class="tl-year">2024</div></div>
+      <div class="tl-conn"><div class="tl-diamond"></div></div>
+      <div class="tl-content"><div class="tl-title">Support Tickets Up 38% — First Escalation</div><div class="tl-body">ETA error rate crosses 29%. Product team escalates to engineering. Initial diagnosis: "rider performance issue." Engineering checks rider metrics — rider performance is within normal bounds. Root cause investigation paused.</div><span class="tl-tag">First escalation</span></div>
+    </div>
+
+    <div class="tl-item crit">
+      <div class="tl-date"><div class="tl-month">November</div><div class="tl-year">2024</div></div>
+      <div class="tl-conn"><div class="tl-diamond"></div></div>
+      <div class="tl-content"><div class="tl-title">Data Team Flags Model Age</div><div class="tl-body">Data scientist reviewing pipeline notices: ETA model has not been retrained in 8 months. Historical prep time averages still use data from the original 3 cities. New restaurants added in the last 3 months have no historical baseline — defaulting to category average produces 22-minute median error for new restaurant orders.</div><span class="tl-tag">Model debt found</span></div>
+    </div>
+
+    <div class="tl-item crit">
+      <div class="tl-date"><div class="tl-month">December</div><div class="tl-year">2024</div></div>
+      <div class="tl-conn"><div class="tl-diamond"></div></div>
+      <div class="tl-content"><div class="tl-title">Peak Season + Rain — ETA Accuracy Collapses to 54%</div><div class="tl-body">Festival orders + monsoon second wave combine. ETA accuracy drops to 54% — lowest since launch. Cancellation rate increases 23%. Restaurant owners receive complaints for delays partly caused by traffic and partly by kitchen load spikes the system cannot detect.</div><span class="tl-tag">Critical failure</span></div>
+    </div>
+
+    <div class="tl-item norm">
+      <div class="tl-date"><div class="tl-month">January</div><div class="tl-year">2025</div></div>
+      <div class="tl-conn"><div class="tl-diamond"></div></div>
+      <div class="tl-content"><div class="tl-title">Engineering Post-Mortem — 5 Root Causes Identified</div><div class="tl-body">Post-mortem identifies: (1) no real-time traffic integration, (2) weather not modelled, (3) model not retrained for 8 months, (4) cold-start problem for new restaurants, (5) ETA never updates after order placement. Each cause traced to a specific system design decision made at launch.</div><span class="tl-tag">Post-mortem</span></div>
+    </div>
+
+    <div class="tl-item milestone">
+      <div class="tl-date"><div class="tl-month">February</div><div class="tl-year">2025</div></div>
+      <div class="tl-conn"><div class="tl-diamond"></div></div>
+      <div class="tl-content"><div class="tl-title">Three-Layer Redesign Approved — ETA v2.0 Roadmap</div><div class="tl-body">Redesign proposal approved: baseline rule-based layer + real-time adjustment layer + lightweight ML correction factor. Rollout planned across 2 sprints with A/B test against ETA v1.0 on 20% of traffic before full deployment.</div><span class="tl-tag">Recovery start</span></div>
+    </div>
+
+  </div>
+
+  <hr class="sep">
+  <div class="qs-hdr">🎤 Questions — Verbal Responses</div>
+
+  <!-- Q1 -->
+  <div class="qwrap">
+    <div class="qcard">
+      <div class="qnum-row" onclick="openQ(1)" style="cursor:pointer">
+        <div class="qnum pend" id="qn1">1</div>
+        <div class="qtxt-s">Looking at the June 2024 expansion event, explain why scaling to 8 new cities without retraining the model was a compounding risk rather than a single isolated decision.</div>
+      </div>
+      <div class="qbody open" id="qb1">
+        <div class="hint">Reference the March launch accuracy figure and trace how the expansion created conditions that made later failures worse.</div>
+        <div class="vsec">
+          <div class="vlbl">Record your answer</div>
+          <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+            <button class="brec" id="rb1" onclick="startRec(1)">● Start Recording</button>
+            <div class="rst" id="rs1"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt1">0:00</span><button class="bstp" onclick="stopRec(1)">■ Stop</button></div>
+            <div class="ast" id="as1"><div><div class="attl">✓ Answer recorded</div><div class="adur" id="ad1"></div><button class="brrec" onclick="reRec(1)">Re-record</button></div></div>
+          </div>
+        </div>
+        <button class="bnxt" id="nx1" onclick="nxt(1)" disabled>Next Question →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q2 -->
+  <div class="qwrap">
+    <div class="qcard">
+      <div class="qnum-row" id="qr2" style="opacity:.45">
+        <div class="qnum pend" id="qn2">2</div>
+        <div class="qtxt-s">The October escalation was initially misdiagnosed as a rider performance issue. Using the timeline, explain what made this misdiagnosis likely and what signal would have pointed to the correct root cause earlier.</div>
+      </div>
+      <div class="qbody" id="qb2">
+        <div class="hint">Think about what data the engineering team checked versus what they did not check. What was missing from the diagnosis checklist?</div>
+        <div class="vsec">
+          <div class="vlbl">Record your answer</div>
+          <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+            <button class="brec" id="rb2" onclick="startRec(2)">● Start Recording</button>
+            <div class="rst" id="rs2"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt2">0:00</span><button class="bstp" onclick="stopRec(2)">■ Stop</button></div>
+            <div class="ast" id="as2"><div><div class="attl">✓ Answer recorded</div><div class="adur" id="ad2"></div><button class="brrec" onclick="reRec(2)">Re-record</button></div></div>
+          </div>
+        </div>
+        <button class="bnxt" id="nx2" onclick="nxt(2)" disabled>Next Question →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q3 -->
+  <div class="qwrap">
+    <div class="qcard">
+      <div class="qnum-row" id="qr3" style="opacity:.45">
+        <div class="qnum pend" id="qn3">3</div>
+        <div class="qtxt-s">The November data team finding says new restaurants have a 22-minute median error. Explain what the cold-start problem is in this context and why it makes the ETA model's category-average fallback unreliable.</div>
+      </div>
+      <div class="qbody" id="qb3">
+        <div class="hint">What information does the model need that a new restaurant simply cannot provide yet? Why does using the category average create a systematic rather than random error?</div>
+        <div class="vsec">
+          <div class="vlbl">Record your answer</div>
+          <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+            <button class="brec" id="rb3" onclick="startRec(3)">● Start Recording</button>
+            <div class="rst" id="rs3"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt3">0:00</span><button class="bstp" onclick="stopRec(3)">■ Stop</button></div>
+            <div class="ast" id="as3"><div><div class="attl">✓ Answer recorded</div><div class="adur" id="ad3"></div><button class="brrec" onclick="reRec(3)">Re-record</button></div></div>
+          </div>
+        </div>
+        <button class="bnxt" id="nx3" onclick="nxt(3)" disabled>Next Question →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q4 -->
+  <div class="qwrap">
+    <div class="qcard">
+      <div class="qnum-row" id="qr4" style="opacity:.45">
+        <div class="qnum pend" id="qn4">4</div>
+        <div class="qtxt-s">The December failure happened because two independent factors combined at the same time — peak season and monsoon. Using the timeline, explain why this combination was predictable and what monitoring would have caught it earlier.</div>
+      </div>
+      <div class="qbody" id="qb4">
+        <div class="hint">Both factors appeared separately earlier in the timeline. The November model-age finding was also already known. What would a proactive monitoring system have flagged before December?</div>
+        <div class="vsec">
+          <div class="vlbl">Record your answer</div>
+          <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+            <button class="brec" id="rb4" onclick="startRec(4)">● Start Recording</button>
+            <div class="rst" id="rs4"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt4">0:00</span><button class="bstp" onclick="stopRec(4)">■ Stop</button></div>
+            <div class="ast" id="as4"><div><div class="attl">✓ Answer recorded</div><div class="adur" id="ad4"></div><button class="brrec" onclick="reRec(4)">Re-record</button></div></div>
+          </div>
+        </div>
+        <button class="bnxt" id="nx4" onclick="nxt(4)" disabled>Next Question →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q5 -->
+  <div class="qwrap">
+    <div class="qcard">
+      <div class="qnum-row" id="qr5" style="opacity:.45">
+        <div class="qnum pend" id="qn5">5</div>
+        <div class="qtxt-s">The February redesign uses a three-layer architecture. Looking at the five root causes identified in January, explain which layer of the redesign addresses which root cause, and identify any root cause that is not fully resolved by the proposed design.</div>
+      </div>
+      <div class="qbody" id="qb5">
+        <div class="hint">Map each of the five root causes to either the baseline layer, the real-time adjustment layer, or the ML correction layer. Is there one cause that none of the three layers directly addresses?</div>
+        <div class="vsec">
+          <div class="vlbl">Record your answer</div>
+          <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+            <button class="brec" id="rb5" onclick="startRec(5)">● Start Recording</button>
+            <div class="rst" id="rs5"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt5">0:00</span><button class="bstp" onclick="stopRec(5)">■ Stop</button></div>
+            <div class="ast" id="as5"><div><div class="attl">✓ Answer recorded</div><div class="adur" id="ad5"></div><button class="brrec" onclick="reRec(5)">Re-record</button></div></div>
+          </div>
+        </div>
+        <button class="bnxt" id="nx5" onclick="nxt(5)" disabled>Submit All Answers ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="done" id="donebanner">
+    <h3>🎉 All 5 Answers Recorded</h3>
+    <p>You have completed the Timeline-Based ETA case study.<br>Your verbal responses have been recorded and are ready for review.</p>
+  </div>
+</div>
+
+<script>
+const T={},A={},maxQ=5;
+let curQ=1;
+function startRec(i){document.getElementById('rb'+i).style.display='none';document.getElementById('rs'+i).style.display='flex';let s=0;T[i]=setInterval(()=>{s++;const m=Math.floor(s/60),sc=s%60;document.getElementById('rt'+i).textContent=m+':'+(sc<10?'0':'')+sc;},1000);}
+function stopRec(i){clearInterval(T[i]);const dur=document.getElementById('rt'+i).textContent;document.getElementById('rs'+i).style.display='none';document.getElementById('as'+i).style.display='flex';document.getElementById('ad'+i).textContent='Duration: '+dur;A[i]=true;document.getElementById('nx'+i).disabled=false;}
+function reRec(i){document.getElementById('as'+i).style.display='none';document.getElementById('rb'+i).style.display='flex';document.getElementById('rt'+i).textContent='0:00';A[i]=false;document.getElementById('nx'+i).disabled=true;}
+function nxt(i){
+  if(!A[i])return;
+  document.getElementById('qn'+i).className='qnum ans';document.getElementById('qn'+i).textContent='✓';
+  document.getElementById('qb'+i).classList.remove('open');
+  const n=i+1;
+  if(n>maxQ){document.getElementById('donebanner').style.display='block';document.getElementById('donebanner').scrollIntoView({behavior:'smooth'});return;}
+  const nr=document.getElementById('qr'+n);if(nr){nr.style.opacity='1';nr.style.cursor='pointer';}
+  document.getElementById('qb'+n).classList.add('open');
+  document.getElementById('qb'+n).scrollIntoView({behavior:'smooth',block:'start'});
+}
+</script>
+</body>
+</html>

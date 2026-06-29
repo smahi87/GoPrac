@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basic — ETA System: Why Predictions Fail</title>
+<style>
+:root{--accent:#2563eb;--accent-l:#eff6ff;--accent-b:#bfdbfe;--ok:#16a34a;--ok-l:#f0fdf4;--warn:#b45309;--border:#e5e7eb;--bg:#f9fafb;--muted:#6b7280}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:#111}
+.hdr{background:var(--accent);color:#fff;padding:1.5rem 2rem}
+.hdr-row{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem}
+.hdr-badge{display:inline-block;background:rgba(255,255,255,.18);font-size:10px;font-weight:700;letter-spacing:.8px;padding:2px 10px;border-radius:20px;text-transform:uppercase;margin-bottom:8px}
+.hdr h1{font-size:17px;font-weight:600;margin-bottom:3px}
+.hdr p{font-size:12px;opacity:.65}
+.prog{background:#fff;border-bottom:1px solid var(--border);padding:.8rem 2rem;display:flex;align-items:center;gap:6px}
+.pdot{width:26px;height:26px;border-radius:50%;border:2px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--muted);flex-shrink:0;transition:all .3s}
+.pdot.on{border-color:var(--accent);color:var(--accent)}
+.pdot.dn{background:var(--ok);border-color:var(--ok);color:#fff}
+.pline{flex:1;height:2px;background:var(--border);max-width:80px;transition:background .3s}
+.pline.dn{background:var(--ok)}
+.wrap{max-width:720px;margin:2rem auto;padding:0 1.25rem 4rem}
+.card{background:#fff;border:1px solid var(--border);border-radius:10px;margin-bottom:1rem;overflow:hidden}
+.card-hdr{padding:.9rem 1.25rem;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+.card-body{padding:1.25rem}
+.snum{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;transition:all .3s}
+.snum.on{background:var(--accent);color:#fff}
+.snum.dn{background:var(--ok-l);color:var(--ok)}
+.snum.lk{background:#f3f4f6;color:#9ca3af}
+.stitle{font-size:14px;font-weight:600;flex:1}
+.sbadge{font-size:10px;padding:2px 9px;border-radius:20px;font-weight:600}
+.sbadge.on{background:var(--accent-l);color:var(--accent)}
+.sbadge.dn{background:var(--ok-l);color:var(--ok)}
+.sbadge.lk{background:#f3f4f6;color:#9ca3af}
+.txt{font-size:13.5px;line-height:1.72;color:#374151}
+.ilist{list-style:none;padding:0}
+.ilist li{padding:5px 0 5px 16px;position:relative;font-size:13.5px;color:#374151;line-height:1.62;border-bottom:1px dashed #f3f4f6}
+.ilist li:last-child{border-bottom:none}
+.ilist li::before{content:'▸';position:absolute;left:0;color:var(--accent);font-size:11px;top:7px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin:.75rem 0}
+.tbl th{background:#f3f4f6;padding:8px 12px;text-align:left;font-weight:600;color:#374151;border:1px solid var(--border)}
+.tbl td{padding:8px 12px;border:1px solid var(--border);color:#374151;vertical-align:top;line-height:1.5}
+.sep{border:none;border-top:1px solid #f0f0f0;margin:1.1rem 0}
+.qbox{background:var(--accent-l);border:1px solid var(--accent-b);border-radius:8px;padding:1rem 1.2rem;margin-bottom:1rem}
+.qlbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--accent);margin-bottom:6px}
+.qtxt{font-size:14px;color:#1e3a8a;line-height:1.62;font-weight:500}
+.qhint{font-size:12px;color:#3b82f6;margin-top:6px;font-style:italic}
+.vsec{border:1.5px dashed var(--border);border-radius:8px;padding:1.1rem 1.25rem}
+.vlbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:6px}
+.vinstr{font-size:12.5px;color:var(--muted);margin-bottom:12px;line-height:1.5}
+.btn-rec{background:var(--accent);color:#fff;border:none;padding:.58rem 1.2rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px}
+.btn-rec:hover{opacity:.88}
+.btn-stp{background:#dc2626;color:#fff;border:none;padding:.58rem 1.2rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer}
+.recst{display:none;align-items:center;gap:8px;flex-wrap:wrap}
+.recdot{width:9px;height:9px;border-radius:50%;background:#dc2626;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+.rectimer{font-size:14px;font-weight:700;color:#dc2626;font-family:monospace;min-width:36px}
+.ansst{display:none;align-items:flex-start;gap:10px;background:var(--ok-l);border:1px solid #bbf7d0;border-radius:7px;padding:.85rem 1rem}
+.btn-rrec{background:none;border:1px solid #86efac;color:var(--ok);padding:3px 9px;border-radius:5px;font-size:11px;cursor:pointer;font-weight:500;margin-top:4px}
+.btn-nxt{background:var(--accent);color:#fff;border:none;padding:.65rem 1.4rem;border-radius:8px;font-size:13.5px;font-weight:600;cursor:pointer;margin-top:1rem;transition:opacity .2s}
+.btn-nxt:disabled{background:#d1d5db;cursor:not-allowed}
+.btn-nxt:not(:disabled):hover{opacity:.88}
+.lockcont{padding:1.2rem;text-align:center;color:#9ca3af;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px}
+.done-banner{background:var(--ok-l);border:1.5px solid #86efac;border-radius:10px;padding:1.5rem;text-align:center;display:none;margin-top:1rem}
+.hyp-box{background:#fffde7;border:1.5px solid #fbc02d;border-radius:8px;padding:1rem 1.2rem;margin-bottom:1rem}
+.hyp-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#b45309;margin-bottom:5px}
+.hyp-txt{font-size:13px;color:#78350f;font-style:italic;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div class="hdr-row">
+    <div>
+      <div class="hdr-badge">Progressive Reveal · Basic</div>
+      <h1>Food Delivery ETA System — Why Predictions Fail</h1>
+      <p>Food-tech Platform · System Design · Root Cause Thinking</p>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:11px;opacity:.55;margin-bottom:6px">Step progress</div>
+      <div style="font-size:13px;font-weight:600;opacity:.85" id="step-lbl">Step 1 of 4</div>
+    </div>
+  </div>
+</div>
+<div class="prog">
+  <div class="pdot on" id="pd0">1</div><div class="pline" id="pl0"></div>
+  <div class="pdot" id="pd1">2</div><div class="pline" id="pl1"></div>
+  <div class="pdot" id="pd2">3</div><div class="pline" id="pl2"></div>
+  <div class="pdot" id="pd3">4</div>
+</div>
+<div class="wrap">
+
+<div class="hyp-box"><div class="hyp-lbl">⚡ Working Hypothesis</div><div class="hyp-txt" id="hyp">The app is showing wrong ETAs — probably because the estimate is not accounting for enough real-world factors.</div></div>
+
+<!-- STEP 1 -->
+<div class="card">
+  <div class="card-hdr"><div class="snum on" id="sn0">1</div><div class="stitle">User Complaints & Business Impact</div><span class="sbadge on" id="sb0">Active</span></div>
+  <div class="card-body">
+    <p class="txt" style="margin-bottom:.9rem">A fast-growing food delivery platform (similar to Swiggy/Zomato) is receiving increasing complaints. Users report that the estimated delivery time shown before they place an order is often wrong.</p>
+    <ul class="ilist">
+      <li>App shows <strong>20 minutes</strong>, but actual delivery takes <strong>45 minutes</strong></li>
+      <li>ETAs become <strong>highly unreliable during rain or peak hours</strong></li>
+      <li>Nearby restaurants sometimes deliver <strong>slower than farther ones</strong></li>
+      <li>ETAs stay static even when <strong>real-world conditions change</strong></li>
+      <li>Customer support complaints related to delays are <strong>increasing week-on-week</strong></li>
+    </ul>
+    <p class="txt" style="margin-top:.85rem"><strong>Business impact:</strong> Users cancel orders more frequently. Customer trust is falling. Delivery partners face pressure. Restaurants receive complaints for delays they did not cause.</p>
+    <hr class="sep">
+    <div class="qbox">
+      <div class="qlbl">🎤 Question 1 — Verbal Response</div>
+      <div class="qtxt">Based on these user complaints, explain in your own words why the ETA system might be giving wrong predictions. What are the main factors you think the system is missing?</div>
+      <div class="qhint">Think about: What happens between placing an order and receiving it? Which of those steps can be unpredictable?</div>
+    </div>
+    <div class="vsec">
+      <div class="vlbl">Record Your Answer</div>
+      <div class="vinstr">Speak your answer clearly. Name at least two real-world factors you think the system is not capturing.</div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button class="btn-rec" id="rb0" onclick="startRec(0)">● Start Recording</button>
+        <div class="recst" id="rs0"><div class="recdot"></div><span style="font-size:13px;color:#dc2626">Recording</span><span class="rectimer" id="rt0">0:00</span><button class="btn-stp" onclick="stopRec(0)">■ Stop</button></div>
+        <div class="ansst" id="as0"><div style="font-size:18px">✓</div><div><div style="font-size:13px;font-weight:600;color:var(--ok)">Answer recorded</div><div style="font-size:11.5px;color:#4ade80" id="ad0"></div><button class="btn-rrec" onclick="reRec(0)">Re-record</button></div></div>
+      </div>
+    </div>
+    <button class="btn-nxt" id="nx0" onclick="nxt(0,1,'The system likely relies only on distance. Real factors like traffic, rain, and restaurant prep time are probably not included.')" disabled>Continue → Current ETA Calculation</button>
+  </div>
+</div>
+
+<!-- STEP 2 -->
+<div class="card">
+  <div class="card-hdr"><div class="snum lk" id="sn1">2</div><div class="stitle">How the Current ETA is Calculated</div><span class="sbadge lk" id="sb1">Locked</span></div>
+  <div class="lockcont" id="lk1">🔒 Complete Step 1 to unlock</div>
+  <div style="display:none" id="ct1" class="card-body">
+    <p class="txt" style="margin-bottom:.9rem">The current ETA system uses a simple formula. It treats delivery time as a function of <strong>distance only</strong>:</p>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:1rem;margin:.75rem 0;font-family:monospace;font-size:14px;color:#1e40af">ETA = distance ÷ average_speed + fixed_prep_buffer</div>
+    <p class="txt" style="margin-bottom:.75rem">The system uses:</p>
+    <ul class="ilist">
+      <li><strong>Distance:</strong> straight-line or road distance from restaurant to user</li>
+      <li><strong>Average speed:</strong> a fixed value (e.g. 20 km/h) used for all delivery zones</li>
+      <li><strong>Prep buffer:</strong> a single average prep time applied to every restaurant</li>
+    </ul>
+    <p class="txt" style="margin-top:.85rem">This model was built when the platform was small. It does not adapt to changing conditions and uses no real-time data.</p>
+    <hr class="sep">
+    <div class="qbox">
+      <div class="qlbl">🎤 Question 2 — Verbal Response</div>
+      <div class="qtxt">Looking at this formula, explain which real-world delivery factors it ignores completely. Why would this formula work fine on a quiet Tuesday but fail badly on a Friday night during rain?</div>
+      <div class="qhint">Think about: What changes on a rainy Friday that is not captured by distance, fixed speed, or a single prep buffer?</div>
+    </div>
+    <div class="vsec">
+      <div class="vlbl">Record Your Answer</div>
+      <div class="vinstr">Describe at least three factors missing from the formula. Explain why each one makes the ETA wrong.</div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button class="btn-rec" id="rb1" onclick="startRec(1)">● Start Recording</button>
+        <div class="recst" id="rs1"><div class="recdot"></div><span style="font-size:13px;color:#dc2626">Recording</span><span class="rectimer" id="rt1">0:00</span><button class="btn-stp" onclick="stopRec(1)">■ Stop</button></div>
+        <div class="ansst" id="as1"><div style="font-size:18px">✓</div><div><div style="font-size:13px;font-weight:600;color:var(--ok)">Answer recorded</div><div style="font-size:11.5px;color:#4ade80" id="ad1"></div><button class="btn-rrec" onclick="reRec(1)">Re-record</button></div></div>
+      </div>
+    </div>
+    <button class="btn-nxt" id="nx1" onclick="nxt(1,2,'The formula ignores traffic congestion, weather effects, restaurant-specific prep variation, and rider availability — all of which change dynamically.')" disabled>Continue → Missing Factors Deep Dive</button>
+  </div>
+</div>
+
+<!-- STEP 3 -->
+<div class="card">
+  <div class="card-hdr"><div class="snum lk" id="sn2">3</div><div class="stitle">What Factors Are Actually Missing</div><span class="sbadge lk" id="sb2">Locked</span></div>
+  <div class="lockcont" id="lk2">🔒 Complete Step 2 to unlock</div>
+  <div style="display:none" id="ct2" class="card-body">
+    <p class="txt" style="margin-bottom:.85rem">A closer analysis of delivery data reveals two categories of problems with the current ETA model:</p>
+    <table class="tbl">
+      <tr><th>Real-World Factor</th><th>Why ETA Gets It Wrong</th></tr>
+      <tr><td>Restaurant preparation time varies with workload</td><td>Model uses one fixed average for all restaurants at all times</td></tr>
+      <tr><td>Traffic congestion changes dynamically</td><td>No real-time traffic data; fixed speed used always</td></tr>
+      <tr><td>Weather impacts travel speed and prep time</td><td>Weather is not included as any input to the model</td></tr>
+      <tr><td>Rider availability varies by zone and hour</td><td>Model assumes a rider is always immediately available</td></tr>
+      <tr><td>Order batching — rider picks multiple orders</td><td>Model assumes single-order delivery path always</td></tr>
+    </table>
+    <p class="txt" style="margin-top:.85rem"><strong>Key insight:</strong> Distance is not a good proxy for delivery time. A restaurant 3 km away with a busy kitchen in peak-hour traffic will deliver slower than one 5 km away on a quiet afternoon.</p>
+    <hr class="sep">
+    <div class="qbox">
+      <div class="qlbl">🎤 Question 3 — Verbal Response</div>
+      <div class="qtxt">Given this table, explain why nearby restaurants sometimes deliver slower than farther ones. Walk through the combination of factors that would cause this to happen.</div>
+      <div class="qhint">Use specific factors from the table. Show how two or three of them can combine to make a short-distance delivery slower than a long-distance one.</div>
+    </div>
+    <div class="vsec">
+      <div class="vlbl">Record Your Answer</div>
+      <div class="vinstr">Trace through a realistic scenario. For example: a restaurant 2 km away on a rainy Friday evening. What happens step by step?</div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button class="btn-rec" id="rb2" onclick="startRec(2)">● Start Recording</button>
+        <div class="recst" id="rs2"><div class="recdot"></div><span style="font-size:13px;color:#dc2626">Recording</span><span class="rectimer" id="rt2">0:00</span><button class="btn-stp" onclick="stopRec(2)">■ Stop</button></div>
+        <div class="ansst" id="as2"><div style="font-size:18px">✓</div><div><div style="font-size:13px;font-weight:600;color:var(--ok)">Answer recorded</div><div style="font-size:11.5px;color:#4ade80" id="ad2"></div><button class="btn-rrec" onclick="reRec(2)">Re-record</button></div></div>
+      </div>
+    </div>
+    <button class="btn-nxt" id="nx2" onclick="nxt(2,3,'Multiple factors combine: high restaurant load → long prep time, rain → slow travel, peak hour → rider assigned late. Distance alone hides all of this.')" disabled>Continue → Simple Fix Proposal</button>
+  </div>
+</div>
+
+<!-- STEP 4 -->
+<div class="card">
+  <div class="card-hdr"><div class="snum lk" id="sn3">4</div><div class="stitle">A Simple Improvement Proposal</div><span class="sbadge lk" id="sb3">Locked</span></div>
+  <div class="lockcont" id="lk3">🔒 Complete Step 3 to unlock</div>
+  <div style="display:none" id="ct3" class="card-body">
+    <p class="txt" style="margin-bottom:.85rem">The engineering team proposes a two-layer ETA approach that keeps the system simple but adds awareness of the most impactful missing factors:</p>
+    <ul class="ilist">
+      <li><strong>Layer 1 — Base ETA:</strong> distance + zone-average travel speed + restaurant-category prep time (same as before but more granular)</li>
+      <li><strong>Layer 2 — Adjustment:</strong> add a correction for weather condition (+5 min if raining), peak-hour flag (+3 min if 6–9 PM), and restaurant busyness indicator</li>
+    </ul>
+    <p class="txt" style="margin-top:.85rem">This keeps the system <strong>explainable</strong> ("20 min + 5 min rain delay = 25 min") and <strong>debuggable</strong> without requiring a machine learning model.</p>
+    <p class="txt" style="margin-top:.75rem"><strong>Tradeoff:</strong> This approach is predictable and robust but has a limited accuracy ceiling. It cannot learn hidden patterns like "this specific restaurant always slows down on weekends."</p>
+    <hr class="sep">
+    <div class="qbox">
+      <div class="qlbl">🎤 Question 4 — Verbal Response</div>
+      <div class="qtxt">Given this two-layer proposal, explain what it improves compared to the original formula, what it still cannot handle, and whether you think it is good enough for a first fix.</div>
+      <div class="qhint">Use specific examples. What scenario does it handle now that it could not before? What scenario will still produce a wrong ETA even after this fix?</div>
+    </div>
+    <div class="vsec">
+      <div class="vlbl">Record Your Answer</div>
+      <div class="vinstr">Cover both what improves and what remains a problem. Give a concrete example for each.</div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button class="btn-rec" id="rb3" onclick="startRec(3)">● Start Recording</button>
+        <div class="recst" id="rs3"><div class="recdot"></div><span style="font-size:13px;color:#dc2626">Recording</span><span class="rectimer" id="rt3">0:00</span><button class="btn-stp" onclick="stopRec(3)">■ Stop</button></div>
+        <div class="ansst" id="as3"><div style="font-size:18px">✓</div><div><div style="font-size:13px;font-weight:600;color:var(--ok)">Answer recorded</div><div style="font-size:11.5px;color:#4ade80" id="ad3"></div><button class="btn-rrec" onclick="reRec(3)">Re-record</button></div></div>
+      </div>
+    </div>
+    <button class="btn-nxt" id="nx3" onclick="nxt(3,-1,'')" disabled>Submit All Answers ✓</button>
+  </div>
+</div>
+
+<div class="done-banner" id="donebanner">
+  <h3 style="font-size:16px;color:var(--ok);margin-bottom:6px">🎉 All 4 Answers Recorded</h3>
+  <p style="font-size:13px;color:#166534;line-height:1.65">You have completed the Basic case study on ETA system failures.<br>Your verbal responses are ready for review.</p>
+</div>
+</div>
+<script>
+const T={},A={};
+const hyps={
+  1:'The formula uses only distance and a fixed speed. Traffic, weather, restaurant load, and rider availability are all ignored.',
+  2:'Multiple factors combine against each other. A rainy Friday evening stacks peak-hour load on restaurants, slower rider travel, and batched deliveries all at once.',
+  3:'The two-layer fix handles weather and peak-hour patterns. It still cannot learn restaurant-specific behaviour or handle new restaurants without historical data.'
+};
+function startRec(i){document.getElementById('rb'+i).style.display='none';document.getElementById('rs'+i).style.display='flex';let s=0;T[i]=setInterval(()=>{s++;const m=Math.floor(s/60),sc=s%60;document.getElementById('rt'+i).textContent=m+':'+(sc<10?'0':'')+sc;},1000);}
+function stopRec(i){clearInterval(T[i]);const dur=document.getElementById('rt'+i).textContent;document.getElementById('rs'+i).style.display='none';document.getElementById('as'+i).style.display='flex';document.getElementById('ad'+i).textContent='Duration: '+dur;A[i]=true;document.getElementById('nx'+i).disabled=false;}
+function reRec(i){document.getElementById('as'+i).style.display='none';document.getElementById('rb'+i).style.display='flex';document.getElementById('rt'+i).textContent='0:00';A[i]=false;document.getElementById('nx'+i).disabled=true;}
+function nxt(i,n,hyp){
+  if(!A[i])return;
+  ['sn','sb','pd'].forEach(p=>{const el=document.getElementById(p+i);if(el){el.className=p==='sn'?'snum dn':p==='sb'?'sbadge dn':'pdot dn';if(p==='sn')el.textContent='✓';if(p==='sb')el.textContent='Done';}});
+  if(document.getElementById('pl'+i))document.getElementById('pl'+i).className='pline dn';
+  if(n<0){document.getElementById('donebanner').style.display='block';document.getElementById('donebanner').scrollIntoView({behavior:'smooth'});return;}
+  document.getElementById('lk'+n).style.display='none';document.getElementById('ct'+n).style.display='block';
+  ['sn','sb','pd'].forEach(p=>{const el=document.getElementById(p+n);if(el){el.className=p==='sn'?'snum on':p==='sb'?'sbadge on':'pdot on';if(p==='sb')el.textContent='Active';}});
+  document.getElementById('step-lbl').textContent='Step '+(n+1)+' of 4';
+  if(hyp)document.getElementById('hyp').textContent=hyp;
+  window.scrollTo({top:document.getElementById('sn'+n).getBoundingClientRect().top+window.scrollY-80,behavior:'smooth'});
+}
+</script>
+</body>
+</html>

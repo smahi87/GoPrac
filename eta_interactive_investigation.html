@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive Investigation — ETA System Debugging</title>
+<style>
+  :root{--ac:#7c3aed;--acl:#f5f3ff;--acb:#ddd6fe;--ok:#16a34a;--okl:#f0fdf4;--erd:#dc2626;--erl:#fef2f2;--warn:#d97706;--warnl:#fffbeb;--bd:#e5e7eb;--bg:#f9fafb;--mu:#6b7280}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:#111}
+
+  /* HEADER */
+  .hdr{background:linear-gradient(135deg,#1e1b4b 0%,#312e81 100%);color:#fff;padding:1.5rem 2rem;display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+  .badge{display:inline-block;background:rgba(255,255,255,.15);font-size:10px;font-weight:700;letter-spacing:.8px;padding:2px 10px;border-radius:20px;text-transform:uppercase;margin-bottom:8px}
+  .hdr h1{font-size:17px;font-weight:600;margin-bottom:3px}
+  .hdr p{font-size:12px;opacity:.6}
+  .hdr-right{text-align:right;flex-shrink:0}
+  .inv-score-lbl{font-size:10px;opacity:.6;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px}
+  .inv-score{font-size:28px;font-weight:800;font-family:monospace;letter-spacing:-1px}
+  .inv-score span{font-size:14px;opacity:.5;font-weight:400}
+  .eff-bar-wrap{display:flex;align-items:center;gap:6px;margin-top:4px;justify-content:flex-end}
+  .eff-bar-bg{width:80px;height:5px;background:rgba(255,255,255,.2);border-radius:3px}
+  .eff-bar-fg{height:5px;border-radius:3px;background:#a78bfa;transition:width .5s}
+  .eff-lbl{font-size:10px;opacity:.55}
+
+  .wrap{max-width:800px;margin:2rem auto;padding:0 1.25rem 5rem}
+
+  /* INCIDENT BRIEF */
+  .brief{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:1.25rem;margin-bottom:1.25rem}
+  .brief-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--mu);margin-bottom:.5rem}
+  .brief-body{font-size:13.5px;line-height:1.72;color:#374151}
+  .alert-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:.9rem}
+  .alert-chip{font-size:11.5px;padding:4px 10px;border-radius:20px;font-weight:600;display:flex;align-items:center;gap:4px}
+  .chip-red{background:#fee2e2;color:#b91c1c}
+  .chip-yellow{background:#fef3c7;color:#92400e}
+  .chip-blue{background:#dbeafe;color:#1d4ed8}
+
+  /* PHASE TRACKER */
+  .phase-row{display:flex;gap:6px;margin-bottom:1.25rem;flex-wrap:wrap}
+  .phase-chip{font-size:11px;font-weight:600;padding:4px 12px;border-radius:20px;border:1.5px solid var(--bd);color:var(--mu);background:#fff;transition:all .25s}
+  .phase-chip.active{border-color:var(--ac);background:var(--acl);color:var(--ac)}
+  .phase-chip.done{border-color:#86efac;background:#f0fdf4;color:var(--ok)}
+
+  /* INVESTIGATION PANEL */
+  .inv-panel{background:#fff;border:1px solid var(--bd);border-radius:10px;margin-bottom:1rem;overflow:hidden}
+  .inv-panel-hdr{padding:.9rem 1.1rem;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--bd);background:#fafafa}
+  .inv-panel-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--mu)}
+  .inv-tally{font-size:11.5px;color:var(--mu)}
+  .inv-tally strong{color:#111}
+
+  /* CHOICE GRID */
+  .choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:1rem}
+  .choice-btn{background:#fff;border:1.5px solid var(--bd);border-radius:9px;padding:.85rem 1rem;cursor:pointer;text-align:left;transition:all .2s;position:relative}
+  .choice-btn:hover:not(:disabled){border-color:var(--ac);background:var(--acl)}
+  .choice-btn:disabled{cursor:default;opacity:.7}
+  .choice-btn.chosen{border-color:var(--ac);background:var(--acl)}
+  .choice-btn.dead-end{border-color:#f59e0b;background:#fffbeb}
+  .choice-btn.misleading{border-color:#dc2626;background:#fef2f2}
+  .choice-btn.used{border-color:#86efac;background:#f0fdf4;cursor:default}
+  .cb-icon{font-size:18px;margin-bottom:4px}
+  .cb-title{font-size:13px;font-weight:600;color:#111;margin-bottom:2px}
+  .cb-desc{font-size:11.5px;color:var(--mu);line-height:1.4}
+  .cb-cost{position:absolute;top:8px;right:8px;font-size:10px;font-weight:600;padding:2px 6px;border-radius:20px}
+  .cost-low{background:#dbeafe;color:#1d4ed8}
+  .cost-med{background:#fef3c7;color:#92400e}
+  .cost-high{background:#fee2e2;color:#b91c1c}
+  .cb-badge{position:absolute;bottom:8px;right:8px;font-size:9px;font-weight:700;padding:2px 6px;border-radius:20px;text-transform:uppercase;letter-spacing:.4px}
+  .badge-dead{background:#fef3c7;color:#92400e}
+  .badge-mislead{background:#fee2e2;color:#b91c1c}
+  .badge-key{background:#d1fae5;color:#065f46}
+  .badge-used{background:#d1fae5;color:#065f46}
+
+  /* FINDING CARD */
+  .finding{background:#fff;border-radius:10px;padding:1rem 1.1rem;margin:0 1rem .85rem;border:1px solid}
+  .finding.useful{border-color:#bbf7d0;background:#f0fdf4}
+  .finding.dead{border-color:#fde68a;background:#fffbeb}
+  .finding.mislead{border-color:#fca5a5;background:#fef2f2}
+  .finding-hdr{display:flex;align-items:center;gap:8px;margin-bottom:.5rem}
+  .finding-icon{font-size:16px}
+  .finding-title{font-size:13px;font-weight:700}
+  .finding.useful .finding-title{color:#15803d}
+  .finding.dead .finding-title{color:#92400e}
+  .finding.mislead .finding-title{color:#b91c1c}
+  .finding-body{font-size:12.5px;line-height:1.62;color:#374151}
+  .finding-tag{font-size:10px;font-weight:600;margin-top:5px;display:inline-block;padding:2px 7px;border-radius:20px}
+  .finding.useful .finding-tag{background:#dcfce7;color:#15803d}
+  .finding.dead .finding-tag{background:#fef3c7;color:#92400e}
+  .finding.mislead .finding-tag{background:#fee2e2;color:#b91c1c}
+
+  /* EVIDENCE BOARD */
+  .evboard{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:1.1rem;margin-bottom:1.25rem}
+  .evboard-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--mu);margin-bottom:.75rem;display:flex;align-items:center;justify-content:space-between}
+  .ev-chips{display:flex;gap:6px;flex-wrap:wrap;min-height:28px}
+  .ev-chip{font-size:11.5px;padding:3px 9px;border-radius:20px;background:var(--acl);border:1px solid var(--acb);color:var(--ac);font-weight:600}
+  .ev-empty{font-size:12px;color:#d1d5db;font-style:italic}
+
+  /* CONCLUDE BUTTON */
+  .conclude-wrap{padding:0 1rem 1rem}
+  .bconclude{width:100%;background:var(--ac);color:#fff;border:none;padding:.75rem 1.5rem;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .2s}
+  .bconclude:disabled{background:#d1d5db;cursor:not-allowed}
+  .bconclude:not(:disabled):hover{opacity:.88}
+
+  /* QUESTIONS SECTION */
+  .sep{border:none;border-top:1px solid var(--bd);margin:1.5rem 0}
+  .qs-lbl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#1e1b4b;margin-bottom:1rem}
+  .qcard{background:#fff;border:1px solid var(--bd);border-radius:9px;margin-bottom:.9rem;overflow:hidden}
+  .qhdr{padding:.85rem 1.1rem;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--bd);background:#fafafa}
+  .qn{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+  .qn.p{background:var(--acl);color:var(--ac);border:1.5px solid var(--acb)}
+  .qn.d{background:var(--okl);color:var(--ok)}
+  .qtext{font-size:13.5px;font-weight:600;flex:1;line-height:1.4;color:#111}
+  .qbody{padding:1rem 1.1rem;display:none}
+  .qbody.op{display:block}
+  .qhint{font-size:12.5px;color:var(--mu);line-height:1.55;margin-bottom:.9rem;background:var(--acl);border:1px solid var(--acb);border-radius:7px;padding:.7rem .9rem}
+  .qhint-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ac);margin-bottom:3px}
+
+  /* RECORDING CONTROLS */
+  .vsec{border:1.5px dashed var(--bd);border-radius:8px;padding:.95rem 1.1rem}
+  .vlbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--mu);margin-bottom:7px}
+  .vi{font-size:12.5px;color:var(--mu);margin-bottom:10px;line-height:1.5}
+  .brec{background:var(--ac);color:#fff;border:none;padding:.55rem 1.1rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .brec:hover{opacity:.88}
+  .bstp{background:#dc2626;color:#fff;border:none;padding:.55rem 1.1rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .rst{display:none;align-items:center;gap:8px;flex-wrap:wrap}
+  .rdot{width:10px;height:10px;border-radius:50%;background:#dc2626;animation:pp 1s infinite}
+  @keyframes pp{0%,100%{opacity:1}50%{opacity:.2}}
+  .rtm{font-size:13px;font-weight:700;color:#dc2626;font-family:monospace;min-width:36px}
+  .rlb{font-size:12.5px;color:#dc2626}
+  .ast{display:none;align-items:flex-start;gap:10px;background:var(--okl);border:1px solid #bbf7d0;border-radius:7px;padding:.75rem .9rem}
+  .atic{font-size:18px;line-height:1}
+  .attl{font-size:12.5px;font-weight:600;color:var(--ok);margin-bottom:1px}
+  .adur{font-size:11px;color:#4ade80;margin-bottom:4px}
+  .brrec{background:none;border:1px solid #86efac;color:var(--ok);padding:2px 8px;border-radius:5px;font-size:10.5px;cursor:pointer}
+  .bnxt{background:var(--ac);color:#fff;border:none;padding:.58rem 1.3rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;margin-top:.85rem;display:flex;align-items:center;gap:7px}
+  .bnxt:disabled{background:#d1d5db;cursor:not-allowed}
+  .bnxt:not(:disabled):hover{opacity:.88}
+  .done{background:var(--okl);border:1.5px solid #86efac;border-radius:10px;padding:1.5rem;text-align:center;display:none;margin-top:1rem}
+  .done h3{font-size:16px;color:var(--ok);margin-bottom:6px}
+  .done p{font-size:13px;color:#166534;line-height:1.65}
+  .done-stats{display:flex;gap:1.5rem;justify-content:center;margin-top:.9rem;flex-wrap:wrap}
+  .ds-item{text-align:center}
+  .ds-val{font-size:22px;font-weight:800;color:var(--ac);font-family:monospace}
+  .ds-lbl{font-size:10px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px}
+
+  @media(max-width:560px){.choice-grid{grid-template-columns:1fr}.hdr{flex-direction:column}.hdr-right{text-align:left}}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div>
+    <div class="badge">🔍 Structure Type 4 — Interactive Investigation</div>
+    <h1>Fixing an Unreliable Food Delivery ETA System</h1>
+    <p>Advanced · Investigate actively · Uncover the root cause</p>
+  </div>
+  <div class="hdr-right">
+    <div class="inv-score-lbl">Investigation Score</div>
+    <div class="inv-score" id="scoreDisplay">0 <span>/ 100</span></div>
+    <div class="eff-bar-wrap">
+      <div class="eff-bar-bg"><div class="eff-bar-fg" id="effBar" style="width:0%"></div></div>
+      <span class="eff-lbl" id="effLbl">Efficiency: —</span>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- INCIDENT BRIEF -->
+  <div class="brief">
+    <div class="brief-lbl">📋 Incident Brief</div>
+    <div class="brief-body">You are a backend engineer on-call at a food delivery platform. The ETA system has been flagged as broken. Users are cancelling orders. Your job is to investigate the system and identify the root cause — but you do not have unlimited time or access. Choose your investigation paths carefully. Poor choices burn time without producing answers.</div>
+    <div class="alert-row">
+      <span class="alert-chip chip-red">🔴 ETA accuracy: 54%</span>
+      <span class="alert-chip chip-yellow">⚠️ Cancellation rate: +23%</span>
+      <span class="alert-chip chip-blue">📍 Investigation budget: 6 moves</span>
+    </div>
+  </div>
+
+  <!-- PHASE TRACKER -->
+  <div class="phase-row" id="phaseRow">
+    <span class="phase-chip active" id="ph1">① Surface Symptoms</span>
+    <span class="phase-chip" id="ph2">② Locate the Signal</span>
+    <span class="phase-chip" id="ph3">③ Confirm the Root Cause</span>
+    <span class="phase-chip" id="ph4">⑤ Conclude</span>
+  </div>
+
+  <!-- INVESTIGATION PANEL -->
+  <div class="inv-panel" id="invPanel">
+    <div class="inv-panel-hdr">
+      <span class="inv-panel-title" id="panelTitle">Phase 1 — Choose your first investigation path</span>
+      <span class="inv-tally">Moves used: <strong id="movesUsed">0</strong> / 6</span>
+    </div>
+    <div class="choice-grid" id="choiceGrid"></div>
+
+    <!-- FINDING DISPLAY -->
+    <div id="findingArea"></div>
+
+    <!-- EVIDENCE BOARD -->
+    <div class="evboard" style="margin:0 1rem 1rem">
+      <div class="evboard-lbl">
+        <span>🧩 Evidence Collected</span>
+        <span id="evCount" style="font-size:11px;font-weight:600;color:var(--ac)">0 key signals</span>
+      </div>
+      <div class="ev-chips" id="evChips"><span class="ev-empty">No evidence collected yet</span></div>
+    </div>
+
+    <div class="conclude-wrap">
+      <button class="bconclude" id="bConclude" disabled onclick="conclude()">Conclude Investigation →</button>
+    </div>
+  </div>
+
+  <!-- QUESTIONS (unlocked after investigation) -->
+  <div id="qSection" style="display:none">
+    <hr class="sep">
+    <div class="qs-lbl">🎤 Questions — Verbal Responses</div>
+    <p style="font-size:13px;color:var(--mu);margin-bottom:1rem;line-height:1.6">Answer each question based on what your investigation uncovered. Reference specific signals you found.</p>
+
+    <!-- Q1 -->
+    <div class="qcard">
+      <div class="qhdr"><div class="qn p" id="qn1">1</div><div class="qtext">Based on your investigation, explain the root cause of the ETA inaccuracy. What signals confirmed your diagnosis, and which investigation paths were less useful?</div></div>
+      <div class="qbody op" id="qb1">
+        <div class="qhint"><div class="qhint-lbl">Investigation Context</div>Reference the specific signals you collected. If you hit dead ends or misleading paths, explain why they seemed plausible but did not produce the answer.</div>
+        <div class="vsec"><div class="vlbl">Record your answer</div><div class="vi">Speak clearly — name the root cause, cite your evidence, and describe any misdirections you encountered.</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="brec" id="rb1" onclick="startRec(1)">● Start Recording</button><div class="rst" id="rs1"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt1">0:00</span><button class="bstp" onclick="stopRec(1)">■ Stop</button></div><div class="ast" id="as1"><div class="atic">✓</div><div><div class="attl">Recorded</div><div class="adur" id="ad1"></div><button class="brrec" onclick="reRec(1)">Re-record</button></div></div></div></div>
+        <button class="bnxt" id="nx1" onclick="nxt(1)" disabled>Next →</button>
+      </div>
+    </div>
+
+    <!-- Q2 -->
+    <div class="qcard">
+      <div class="qhdr" id="qr2" style="opacity:.4"><div class="qn p" id="qn2">2</div><div class="qtext">The model was not retrained for 8 months. Explain specifically how model staleness causes ETA errors. What real-world changes occur in 8 months that the model would miss?</div></div>
+      <div class="qbody" id="qb2">
+        <div class="qhint"><div class="qhint-lbl">Think About</div>New restaurants, city expansion, seasonal demand, restaurant behaviour changes — and how each one degrades a model trained on old data.</div>
+        <div class="vsec"><div class="vlbl">Record your answer</div><div class="vi">Be specific. Name at least three real-world changes and explain the error mechanism for each.</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="brec" id="rb2" onclick="startRec(2)">● Start Recording</button><div class="rst" id="rs2"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt2">0:00</span><button class="bstp" onclick="stopRec(2)">■ Stop</button></div><div class="ast" id="as2"><div class="atic">✓</div><div><div class="attl">Recorded</div><div class="adur" id="ad2"></div><button class="brrec" onclick="reRec(2)">Re-record</button></div></div></div></div>
+        <button class="bnxt" id="nx2" onclick="nxt(2)" disabled>Next →</button>
+      </div>
+    </div>
+
+    <!-- Q3 -->
+    <div class="qcard">
+      <div class="qhdr" id="qr3" style="opacity:.4"><div class="qn p" id="qn3">3</div><div class="qtext">Ravi (Backend Engineer) says real-time traffic integration requires infrastructure work. Sofia (Data Scientist) says unused signals already exist in logs. Explain the difference between these two types of fixes.</div></div>
+      <div class="qbody" id="qb3">
+        <div class="qhint"><div class="qhint-lbl">Think About</div>New external data vs unused existing data — what type of work is required for each, and which one you would ship first and why.</div>
+        <div class="vsec"><div class="vlbl">Record your answer</div><div class="vi">Clearly separate the two fixes. Justify your prioritisation.</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="brec" id="rb3" onclick="startRec(3)">● Start Recording</button><div class="rst" id="rs3"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt3">0:00</span><button class="bstp" onclick="stopRec(3)">■ Stop</button></div><div class="ast" id="as3"><div class="atic">✓</div><div><div class="attl">Recorded</div><div class="adur" id="ad3"></div><button class="brrec" onclick="reRec(3)">Re-record</button></div></div></div></div>
+        <button class="bnxt" id="nx3" onclick="nxt(3)" disabled>Next →</button>
+      </div>
+    </div>
+
+    <!-- Q4 -->
+    <div class="qcard">
+      <div class="qhdr" id="qr4" style="opacity:.4"><div class="qn p" id="qn4">4</div><div class="qtext">Your investigation had a limited budget (6 moves). Describe the strategy you used to prioritise investigation paths. What would you do differently if you had to investigate again from scratch?</div></div>
+      <div class="qbody" id="qb4">
+        <div class="qhint"><div class="qhint-lbl">Think About</div>Which signals were worth checking early? What made a path look promising but turn out less useful? What is the most efficient order of investigation for this type of system failure?</div>
+        <div class="vsec"><div class="vlbl">Record your answer</div><div class="vi">Reflect on your investigation strategy — not just the technical findings.</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="brec" id="rb4" onclick="startRec(4)">● Start Recording</button><div class="rst" id="rs4"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt4">0:00</span><button class="bstp" onclick="stopRec(4)">■ Stop</button></div><div class="ast" id="as4"><div class="atic">✓</div><div><div class="attl">Recorded</div><div class="adur" id="ad4"></div><button class="brrec" onclick="reRec(4)">Re-record</button></div></div></div></div>
+        <button class="bnxt" id="nx4" onclick="nxt(4)" disabled>Next →</button>
+      </div>
+    </div>
+
+    <!-- Q5 -->
+    <div class="qcard">
+      <div class="qhdr" id="qr5" style="opacity:.4"><div class="qn p" id="qn5">5</div><div class="qtext">Describe the three-layer redesign for the ETA system. For each layer, explain what problem it solves and what its failure mode is if it breaks independently.</div></div>
+      <div class="qbody" id="qb5">
+        <div class="qhint"><div class="qhint-lbl">Think About</div>Rule-based baseline layer, real-time adjustment layer, ML correction layer — what does each one do, what happens if it fails, and how does the system degrade gracefully?</div>
+        <div class="vsec"><div class="vlbl">Record your answer</div><div class="vi">Cover all three layers. Explain failure modes, not just normal behaviour.</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="brec" id="rb5" onclick="startRec(5)">● Start Recording</button><div class="rst" id="rs5"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt5">0:00</span><button class="bstp" onclick="stopRec(5)">■ Stop</button></div><div class="ast" id="as5"><div class="atic">✓</div><div><div class="attl">Recorded</div><div class="adur" id="ad5"></div><button class="brrec" onclick="reRec(5)">Re-record</button></div></div></div></div>
+        <button class="bnxt" id="nx5" onclick="nxt(5)" disabled>Submit All ✓</button>
+      </div>
+    </div>
+
+    <div class="done" id="donebanner">
+      <h3>🎉 Investigation Complete</h3>
+      <p>You have completed the Interactive Investigation case study.<br>All verbal responses recorded and ready for review.</p>
+      <div class="done-stats">
+        <div class="ds-item"><div class="ds-val" id="dScore">—</div><div class="ds-lbl">Final Score</div></div>
+        <div class="ds-item"><div class="ds-val" id="dMoves">—</div><div class="ds-lbl">Moves Used</div></div>
+        <div class="ds-item"><div class="ds-val" id="dEv">—</div><div class="ds-lbl">Key Signals Found</div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── INVESTIGATION DATA ───────────────────────────────────────────────
+const PHASES = [
+  {
+    id: 'p1',
+    title: 'Phase 1 — Where do you start?',
+    hint: 'You have a production incident. Pick the most informative starting signal.',
+    choices: [
+      {id:'c_rider',icon:'🛵',title:'Rider Performance Metrics',desc:'Check if riders are performing slower than usual.',type:'dead',cost:'low',finding:{type:'dead',icon:'⚠️',title:'Rider metrics: within normal range',body:'Rider average speed and acceptance rate are within baseline. This is a plausible starting point but does not explain the ETA failure. Rider performance is a symptom check, not a root cause signal.',tag:'Dead end — 1 move used'}},
+      {id:'c_log',icon:'📋',title:'ETA Model Prediction Logs',desc:'Review what the model is predicting vs actual delivery time.',type:'key',cost:'low',ev:'ETA error: avg 14.2 min over-prediction',finding:{type:'useful',icon:'✅',title:'Model logs show systematic over-confidence',body:'Predicted ETA averages 14.2 minutes under actual delivery time across all segments. Error is not random — it is consistently skewed. This points to a structural model issue, not data noise.',tag:'Key signal — model bias confirmed'}},
+      {id:'c_support',icon:'🎧',title:'Customer Support Tickets',desc:'Read complaint patterns from support logs.',type:'partial',cost:'low',ev:'Support: "always late" complaints spiked Oct–Dec',finding:{type:'useful',icon:'✅',title:'Ticket volume: 38% spike, pattern matches new restaurants',body:'Support tickets show ETA complaints spiked starting October. Filtering by restaurant type shows new restaurants (< 3 months on platform) account for 61% of late-delivery complaints.',tag:'Partial signal — useful but not root cause alone'}},
+      {id:'c_infra',icon:'🖥️',title:'Server Infra and Uptime Logs',desc:'Check if backend services were down or degraded.',type:'dead',cost:'med',finding:{type:'dead',icon:'⚠️',title:'Infrastructure: no anomalies found',body:'All backend services show normal uptime and latency. API gateway response times are within SLA. This is a reasonable check but eliminates infrastructure as a cause — it does not confirm what the cause is.',tag:'Dead end — move spent'}}
+    ]
+  },
+  {
+    id: 'p2',
+    title: 'Phase 2 — Go deeper on the signal',
+    hint: 'You have a direction. Now choose what to examine next.',
+    choices: [
+      {id:'c_retrain',icon:'🧠',title:'ML Model Training Records',desc:'Check when the ETA model was last retrained.',type:'key',cost:'low',ev:'Model last retrained: 8 months ago',finding:{type:'useful',icon:'✅',title:'Model not retrained in 8 months',body:'Training logs confirm last model update was 8 months ago. In that time the platform expanded to 6 new cities. New restaurant cold-start problem is confirmed — model defaults to category averages for any restaurant added in last 3 months.',tag:'Root cause signal — model staleness + cold-start'}},
+      {id:'c_weather',icon:'🌧️',title:'Weather API Integration',desc:'Check if weather data is being fed into the model.',type:'key',cost:'low',ev:'Weather: not integrated as model feature',finding:{type:'useful',icon:'✅',title:'Weather signal exists but is not used',body:'Weather API is available in the vendor stack. It is not integrated as a model feature. ETA calculation uses dry-weather average travel speeds regardless of actual conditions. Rain events cause 15–20 min delivery overruns with no model correction.',tag:'Key gap — weather not a feature'}},
+      {id:'c_kitchen',icon:'🍳',title:'Restaurant Kitchen Load Data',desc:'Ask the restaurant-side team if prep time variance is being tracked.',type:'key',cost:'med',ev:'Prep time: flat 12 min assigned, actual variance 8–35 min',finding:{type:'useful',icon:'✅',title:'Prep time variance is not captured',body:'Platform assigns a flat 12-minute prep time per restaurant category. Actual prep time ranges from 8 to 35 minutes depending on order volume and time of day. No live kitchen-state signal is available to the model.',tag:'Key signal — prep time unmodelled'}},
+      {id:'c_abtest',icon:'🧪',title:'Previous A/B Test Results',desc:'Look for any past experiments run on ETA logic.',type:'mislead',cost:'med',finding:{type:'mislead',icon:'🔴',title:'A/B test data: no prior experiments on ETA logic',body:'No A/B tests have been run on ETA logic in the past 12 months. This path produces no evidence. It is a plausible place to look in general but burns a move here. The model was never tested after deployment.',tag:'Misleading — looks productive, produces nothing'}}
+    ]
+  },
+  {
+    id: 'p3',
+    title: 'Phase 3 — Confirm and close',
+    hint: 'You have multiple signals. One more targeted check to confirm the root cause.',
+    choices: [
+      {id:'c_newrest',icon:'🏪',title:'New Restaurant Error Breakdown',desc:'Segment ETA errors by restaurant age on platform.',type:'key',cost:'low',ev:'New restaurants: 22 min median error vs 5 min for established',finding:{type:'useful',icon:'✅',title:'Error rate 4x higher for restaurants < 3 months old',body:'Segmenting ETA error by restaurant age confirms cold-start is the dominant driver. Restaurants under 3 months have a median ETA error of 22 minutes. Established restaurants show 5 minutes median error. This confirms model staleness + cold-start as root cause.',tag:'Confirms root cause — investigation can conclude'}},
+      {id:'c_traffic',icon:'🚦',title:'Real-Time Traffic Feed Test',desc:'Run a live traffic API call to see if data is available.',type:'partial',cost:'med',ev:'Traffic API: available but not integrated',finding:{type:'useful',icon:'✅',title:'Traffic API exists and is accessible',body:'A real-time traffic feed is available via third-party vendor. It is not currently integrated. Adding it would improve ETA accuracy but requires infrastructure work. This is a future improvement path, not the primary root cause.',tag:'Useful for redesign — not the root cause signal'}},
+      {id:'c_zoneperf',icon:'📍',title:'Zone-Level ETA Performance',desc:'Break down error rates by delivery zone.',type:'dead',cost:'high',finding:{type:'dead',icon:'⚠️',title:'Zone performance: errors distributed across all zones',body:'ETA errors are not concentrated in any specific zone. All zones show degraded performance. This rules out a zone-specific cause (e.g. a new city misconfiguration) and points back to a model-wide issue — consistent with model staleness.',tag:'Confirms breadth — not a targeted signal'}}
+    ]
+  }
+];
+
+let moveCount = 0;
+let evidenceList = [];
+let phaseIdx = 0;
+let usedChoices = new Set();
+let keySignals = 0;
+const MAX_MOVES = 6;
+const MIN_KEY = 3;
+const T = {}, A = {};
+
+function render() {
+  const phase = PHASES[phaseIdx];
+  document.getElementById('panelTitle').textContent = phase.title;
+  const grid = document.getElementById('choiceGrid');
+  grid.innerHTML = '';
+  phase.choices.forEach(c => {
+    const used = usedChoices.has(c.id);
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn' + (used ? ' used' : '');
+    btn.disabled = used || moveCount >= MAX_MOVES;
+    btn.onclick = () => investigate(c);
+    const costClass = c.cost === 'low' ? 'cost-low' : c.cost === 'med' ? 'cost-med' : 'cost-high';
+    const costLabel = c.cost === 'low' ? 'Quick' : c.cost === 'med' ? 'Moderate' : 'Costly';
+    btn.innerHTML = `
+      <div class="cb-icon">${c.icon}</div>
+      <div class="cb-title">${c.title}</div>
+      <div class="cb-desc">${c.desc}</div>
+      <span class="cb-cost ${costClass}">${costLabel}</span>
+      ${used ? '<span class="cb-badge badge-used">Done</span>' : ''}
+    `;
+    grid.appendChild(btn);
+  });
+  document.getElementById('movesUsed').textContent = moveCount;
+  updateConclude();
+}
+
+function investigate(c) {
+  if (usedChoices.has(c.id) || moveCount >= MAX_MOVES) return;
+  usedChoices.add(c.id);
+  moveCount++;
+
+  if (c.ev) {
+    evidenceList.push(c.ev);
+    keySignals++;
+    document.getElementById('evCount').textContent = keySignals + ' key signal' + (keySignals !== 1 ? 's' : '');
+    const chips = document.getElementById('evChips');
+    if (chips.querySelector('.ev-empty')) chips.innerHTML = '';
+    const chip = document.createElement('span');
+    chip.className = 'ev-chip';
+    chip.textContent = c.ev;
+    chips.appendChild(chip);
+  }
+
+  // Show finding
+  const f = c.finding;
+  const fa = document.getElementById('findingArea');
+  const div = document.createElement('div');
+  div.className = `finding ${f.type === 'useful' ? 'useful' : f.type === 'dead' ? 'dead' : 'mislead'}`;
+  div.style.marginTop = '0';
+  div.innerHTML = `<div class="finding-hdr"><span class="finding-icon">${f.icon}</span><span class="finding-title">${f.title}</span></div><div class="finding-body">${f.body}</div><span class="finding-tag">${f.tag}</span>`;
+  fa.insertBefore(div, fa.firstChild);
+
+  // Advance phase
+  const phaseDone = [...PHASES[phaseIdx].choices].filter(ch => usedChoices.has(ch.id)).length >= 2;
+  if (phaseDone && phaseIdx < PHASES.length - 1) {
+    document.getElementById('ph' + (phaseIdx + 1)).classList.add('done');
+    phaseIdx++;
+    document.getElementById('ph' + (phaseIdx + 1)).classList.remove('active');
+    document.getElementById('ph' + (phaseIdx + 1)).classList.add('active');
+    document.getElementById('panelTitle').textContent = PHASES[phaseIdx].title;
+  }
+
+  updateScore();
+  render();
+}
+
+function updateScore() {
+  const efficiency = Math.max(0, 100 - (moveCount * 8) + (keySignals * 15));
+  const score = Math.min(100, efficiency);
+  document.getElementById('scoreDisplay').innerHTML = score + ' <span>/ 100</span>';
+  const pct = score + '%';
+  document.getElementById('effBar').style.width = pct;
+  document.getElementById('effLbl').textContent = 'Efficiency: ' + score + '%';
+}
+
+function updateConclude() {
+  const canConclude = keySignals >= MIN_KEY;
+  document.getElementById('bConclude').disabled = !canConclude;
+}
+
+function conclude() {
+  // Advance all phases done
+  ['ph1','ph2','ph3'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.classList.remove('active'); el.classList.add('done'); }
+  });
+  document.getElementById('ph4').classList.add('done');
+  document.getElementById('qSection').style.display = 'block';
+  document.getElementById('qSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+function startRec(i) {
+  document.getElementById('rb' + i).style.display = 'none';
+  document.getElementById('rs' + i).style.display = 'flex';
+  let s = 0;
+  T[i] = setInterval(() => {
+    s++;
+    const m = Math.floor(s / 60), sc = s % 60;
+    document.getElementById('rt' + i).textContent = m + ':' + (sc < 10 ? '0' : '') + sc;
+  }, 1000);
+}
+function stopRec(i) {
+  clearInterval(T[i]);
+  const dur = document.getElementById('rt' + i).textContent;
+  document.getElementById('rs' + i).style.display = 'none';
+  document.getElementById('as' + i).style.display = 'flex';
+  document.getElementById('ad' + i).textContent = 'Duration: ' + dur;
+  A[i] = true;
+  document.getElementById('nx' + i).disabled = false;
+}
+function reRec(i) {
+  document.getElementById('as' + i).style.display = 'none';
+  document.getElementById('rb' + i).style.display = 'flex';
+  document.getElementById('rt' + i).textContent = '0:00';
+  A[i] = false;
+  document.getElementById('nx' + i).disabled = true;
+}
+function nxt(i) {
+  if (!A[i]) return;
+  document.getElementById('qn' + i).className = 'qn d';
+  document.getElementById('qn' + i).textContent = '✓';
+  document.getElementById('qb' + i).classList.remove('op');
+  const n = i + 1;
+  if (n > 5) {
+    const scoreEl = document.getElementById('scoreDisplay').textContent.replace(/[^0-9]/g,'').trim();
+    document.getElementById('dScore').textContent = document.getElementById('scoreDisplay').textContent.split(' ')[0];
+    document.getElementById('dMoves').textContent = moveCount;
+    document.getElementById('dEv').textContent = keySignals;
+    document.getElementById('donebanner').style.display = 'block';
+    document.getElementById('donebanner').scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  const r = document.getElementById('qr' + n);
+  if (r) r.style.opacity = '1';
+  document.getElementById('qb' + n).classList.add('op');
+  document.getElementById('qb' + n).scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Init
+render();
+document.getElementById('ph1').classList.add('active');
+</script>
+</body>
+</html>

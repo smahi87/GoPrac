@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture-Aware — ETA System Design</title>
+<style>
+  :root{--ac:#0f766e;--acl:#f0fdfa;--acb:#99f6e4;--ok:#16a34a;--okl:#f0fdf4;--erd:#dc2626;--erl:#fef2f2;--bd:#e5e7eb;--bg:#f9fafb;--mu:#6b7280}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:#111}
+
+  /* HEADER */
+  .hdr{background:linear-gradient(135deg,#134e4a 0%,#0f766e 100%);color:#fff;padding:1.5rem 2rem}
+  .badge{display:inline-block;background:rgba(255,255,255,.15);font-size:10px;font-weight:700;letter-spacing:.8px;padding:2px 10px;border-radius:20px;text-transform:uppercase;margin-bottom:8px}
+  .hdr h1{font-size:17px;font-weight:600;margin-bottom:3px}
+  .hdr p{font-size:12px;opacity:.6}
+
+  .wrap{max-width:820px;margin:2rem auto;padding:0 1.25rem 5rem}
+
+  /* INSTRUCTION BANNER */
+  .instruction{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:1.1rem 1.4rem;margin-bottom:1.25rem}
+  .inst-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--mu);margin-bottom:.4rem}
+  .inst-body{font-size:13.5px;line-height:1.72;color:#374151}
+
+  /* READ GATE */
+  .gate{background:#fff;border:1.5px solid var(--ac);border-radius:10px;padding:1.1rem 1.25rem;margin-bottom:1.25rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+  .gate-txt{font-size:13px;color:#134e4a;font-weight:500}
+  .gate-sub{font-size:12px;color:var(--mu);margin-top:2px}
+  .gate-prog{display:flex;gap:5px;align-items:center;flex-shrink:0}
+  .gpip{width:10px;height:10px;border-radius:50%;border:2px solid var(--acb);background:transparent;transition:background .3s}
+  .gpip.on{background:var(--ac);border-color:var(--ac)}
+  .gate-lbl{font-size:11px;color:var(--mu);margin-left:4px}
+
+  /* ARCHITECTURE DIAGRAM */
+  .arch-wrap{background:#fff;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin-bottom:1.25rem}
+  .arch-hdr{background:#f8fafc;border-bottom:1px solid var(--bd);padding:.85rem 1.25rem;display:flex;align-items:center;justify-content:space-between}
+  .arch-hdr-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--mu)}
+  .arch-legend{display:flex;gap:10px;flex-wrap:wrap}
+  .leg{display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--mu)}
+  .leg-dot{width:9px;height:9px;border-radius:2px}
+
+  /* SVG DIAGRAM */
+  .arch-svg-wrap{padding:1.25rem;overflow-x:auto}
+  svg.arch{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;display:block;margin:0 auto}
+
+  /* COMPONENT TABS */
+  .comp-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:.85rem 1.25rem;border-top:1px solid var(--bd);background:#fafafa}
+  .ctab{font-size:11.5px;font-weight:600;padding:4px 11px;border-radius:20px;border:1.5px solid var(--bd);cursor:pointer;transition:all .2s;background:#fff;color:var(--mu)}
+  .ctab:hover{border-color:var(--ac);color:var(--ac);background:var(--acl)}
+  .ctab.sel{border-color:var(--ac);background:var(--acl);color:var(--ac)}
+
+  /* COMPONENT DETAIL PANEL */
+  .comp-detail{padding:1.1rem 1.25rem;border-top:1px solid var(--bd);display:none}
+  .comp-detail.show{display:block}
+  .cd-hdr{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem}
+  .cd-icon{font-size:22px;line-height:1}
+  .cd-name{font-size:14px;font-weight:700;color:#111}
+  .cd-role{font-size:11.5px;color:var(--mu)}
+  .cd-owns{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:20px;margin-left:auto;flex-shrink:0}
+  .owns-eng{background:#dbeafe;color:#1d4ed8}
+  .owns-data{background:#ede9fe;color:#5b21b6}
+  .owns-infra{background:#d1fae5;color:#065f46}
+  .cd-body{font-size:13px;line-height:1.68;color:#374151;margin-bottom:.75rem}
+  .cd-props{display:flex;gap:8px;flex-wrap:wrap}
+  .cd-prop{font-size:11px;padding:3px 8px;border-radius:6px;background:#f3f4f6;color:#374151;font-weight:500}
+  .cd-gap{background:#fef2f2;border:1px solid #fca5a5;border-radius:7px;padding:.65rem .85rem;margin-top:.65rem;font-size:12px;color:#b91c1c;line-height:1.55}
+  .cd-gap-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px;color:#dc2626}
+
+  /* FLOW TRACE */
+  .flow-wrap{background:#fff;border:1px solid var(--bd);border-radius:10px;margin-bottom:1.25rem;overflow:hidden}
+  .flow-hdr{padding:.85rem 1.25rem;border-bottom:1px solid var(--bd);background:#f8fafc;display:flex;align-items:center;justify-content:space-between}
+  .flow-hdr-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--mu)}
+  .flow-steps{padding:1rem 1.25rem;display:flex;gap:0;overflow-x:auto;padding-bottom:.5rem}
+  .fstep{flex-shrink:0;width:130px;position:relative}
+  .fstep:not(:last-child)::after{content:'→';position:absolute;right:-12px;top:50%;transform:translateY(-50%);color:#9ca3af;font-size:14px;font-weight:700;z-index:1}
+  .fstep-inner{border:1.5px solid var(--bd);border-radius:9px;padding:.7rem .65rem;cursor:pointer;transition:all .2s;background:#fff;height:100%}
+  .fstep-inner:hover{border-color:var(--ac);background:var(--acl)}
+  .fstep-inner.hl{border-color:var(--ac);background:var(--acl)}
+  .fstep-inner.broken{border-color:#fca5a5;background:#fef2f2}
+  .fs-num{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mu);margin-bottom:3px}
+  .fs-comp{font-size:11.5px;font-weight:700;color:#111;margin-bottom:2px;line-height:1.2}
+  .fs-action{font-size:10.5px;color:var(--mu);line-height:1.35}
+  .fstep-detail{display:none;padding:1rem 1.25rem;background:#fafafa;border-top:1px solid var(--bd)}
+  .fstep-detail.show{display:block}
+  .fd-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--mu);margin-bottom:.4rem}
+  .fd-body{font-size:13px;line-height:1.65;color:#374151}
+  .fd-gap{margin-top:.6rem;font-size:12px;color:#b91c1c;background:#fef2f2;border:1px solid #fecdd3;border-radius:6px;padding:.6rem .8rem;line-height:1.5}
+  .fd-gap-lbl{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#dc2626;margin-bottom:2px}
+
+  /* QUESTIONS */
+  .sep{border:none;border-top:1px solid var(--bd);margin:1.5rem 0}
+  .qs-lbl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#134e4a;margin-bottom:1rem}
+  .qcard{background:#fff;border:1px solid var(--bd);border-radius:9px;margin-bottom:.9rem;overflow:hidden}
+  .qhdr{padding:.85rem 1.1rem;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--bd);background:#fafafa}
+  .qn{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+  .qn.p{background:var(--acl);color:var(--ac);border:1.5px solid var(--acb)}
+  .qn.d{background:var(--okl);color:var(--ok)}
+  .qtext{font-size:13.5px;font-weight:600;flex:1;line-height:1.4;color:#111}
+  .qbody{padding:1rem 1.1rem;display:none}
+  .qbody.op{display:block}
+  .qhint{font-size:12.5px;color:var(--mu);line-height:1.55;margin-bottom:.9rem;background:var(--acl);border:1px solid var(--acb);border-radius:7px;padding:.7rem .9rem}
+  .qhint-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ac);margin-bottom:3px}
+  .arch-ref{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:5px;background:#f0fdfa;border:1px solid var(--acb);color:var(--ac);vertical-align:middle;margin:0 2px}
+
+  /* RECORDING CONTROLS */
+  .vsec{border:1.5px dashed var(--bd);border-radius:8px;padding:.95rem 1.1rem}
+  .vlbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--mu);margin-bottom:7px}
+  .vi{font-size:12.5px;color:var(--mu);margin-bottom:10px;line-height:1.5}
+  .brec{background:var(--ac);color:#fff;border:none;padding:.55rem 1.1rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .brec:hover{opacity:.88}
+  .bstp{background:#dc2626;color:#fff;border:none;padding:.55rem 1.1rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .rst{display:none;align-items:center;gap:8px;flex-wrap:wrap}
+  .rdot{width:10px;height:10px;border-radius:50%;background:#dc2626;animation:pp 1s infinite}
+  @keyframes pp{0%,100%{opacity:1}50%{opacity:.2}}
+  .rtm{font-size:13px;font-weight:700;color:#dc2626;font-family:monospace;min-width:36px}
+  .rlb{font-size:12.5px;color:#dc2626}
+  .ast{display:none;align-items:flex-start;gap:10px;background:var(--okl);border:1px solid #bbf7d0;border-radius:7px;padding:.75rem .9rem}
+  .atic{font-size:18px;line-height:1}
+  .attl{font-size:12.5px;font-weight:600;color:var(--ok);margin-bottom:1px}
+  .adur{font-size:11px;color:#4ade80;margin-bottom:4px}
+  .brrec{background:none;border:1px solid #86efac;color:var(--ok);padding:2px 8px;border-radius:5px;font-size:10.5px;cursor:pointer}
+  .bnxt{background:var(--ac);color:#fff;border:none;padding:.58rem 1.3rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;margin-top:.85rem;display:flex;align-items:center;gap:7px}
+  .bnxt:disabled{background:#d1d5db;cursor:not-allowed}
+  .bnxt:not(:disabled):hover{opacity:.88}
+  .done{background:var(--okl);border:1.5px solid #86efac;border-radius:10px;padding:1.5rem;text-align:center;display:none;margin-top:1rem}
+  .done h3{font-size:16px;color:var(--ok);margin-bottom:6px}
+  .done p{font-size:13px;color:#166534;line-height:1.65}
+
+  /* UNLOCK GATE */
+  .unlock-wrap{background:var(--acl);border:1.5px solid var(--acb);border-radius:9px;padding:1rem 1.2rem;margin-bottom:1.25rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
+  .unlock-msg{font-size:13px;color:#134e4a}
+  .bunlock{background:var(--ac);color:#fff;border:none;padding:.55rem 1.2rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0}
+  .bunlock:disabled{background:#9ca3af;cursor:not-allowed}
+  .bunlock:not(:disabled):hover{opacity:.88}
+  .comp-read-count{font-size:12px;font-weight:600;color:var(--ac)}
+
+  @media(max-width:600px){.flow-steps{gap:0}.arch-legend{display:none}}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="badge">🏗️ Structure Type 5 — Architecture-Aware</div>
+  <h1>Fixing an Unreliable Food Delivery ETA System</h1>
+  <p>Intermediate · Study the architecture first · Reason from system structure</p>
+</div>
+
+<div class="wrap">
+
+  <!-- INSTRUCTION -->
+  <div class="instruction">
+    <div class="inst-lbl">📐 How this works</div>
+    <div class="inst-body">Before answering any questions, study the architecture diagram below. Understand each component, who owns it, what data flows through it, and where the current design has gaps. The questions are unlocked only after you have explored the diagram. Your answers must reference specific components and flows — not just describe the problem in general terms.</div>
+  </div>
+
+  <!-- READ GATE -->
+  <div class="gate">
+    <div>
+      <div class="gate-txt">Explore the architecture to unlock questions</div>
+      <div class="gate-sub">Click each component tab to read its role, owner, and known gap.</div>
+    </div>
+    <div class="gate-prog">
+      <div class="gpip" id="gp0"></div>
+      <div class="gpip" id="gp1"></div>
+      <div class="gpip" id="gp2"></div>
+      <div class="gpip" id="gp3"></div>
+      <div class="gpip" id="gp4"></div>
+      <div class="gpip" id="gp5"></div>
+      <span class="gate-lbl" id="gateLbl">0 / 6 read</span>
+    </div>
+  </div>
+
+  <!-- ARCHITECTURE DIAGRAM -->
+  <div class="arch-wrap">
+    <div class="arch-hdr">
+      <span class="arch-hdr-title">ETA System — Current Architecture</span>
+      <div class="arch-legend">
+        <span class="leg"><span class="leg-dot" style="background:#bfdbfe"></span>Frontend / App</span>
+        <span class="leg"><span class="leg-dot" style="background:#ddd6fe"></span>Backend</span>
+        <span class="leg"><span class="leg-dot" style="background:#d1fae5"></span>Data / ML</span>
+        <span class="leg"><span class="leg-dot" style="background:#fde68a"></span>External</span>
+        <span class="leg"><span class="leg-dot" style="background:#fca5a5;border-radius:50%"></span>Gap / Missing</span>
+      </div>
+    </div>
+
+    <div class="arch-svg-wrap">
+      <svg class="arch" width="720" height="340" viewBox="0 0 720 340">
+        <!-- Defs -->
+        <defs>
+          <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#9ca3af"/></marker>
+          <marker id="arr-red" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#fca5a5"/></marker>
+        </defs>
+
+        <!-- USER -->
+        <rect x="20" y="130" width="90" height="56" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+        <text x="65" y="152" text-anchor="middle" font-size="18">📱</text>
+        <text x="65" y="170" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4ed8">Mobile App</text>
+        <text x="65" y="182" text-anchor="middle" font-size="9" fill="#6b7280">User-facing</text>
+
+        <!-- API GATEWAY -->
+        <rect x="160" y="130" width="90" height="56" rx="8" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+        <text x="205" y="152" text-anchor="middle" font-size="18">🔀</text>
+        <text x="205" y="170" text-anchor="middle" font-size="10" font-weight="700" fill="#5b21b6">API Gateway</text>
+        <text x="205" y="182" text-anchor="middle" font-size="9" fill="#6b7280">Routes requests</text>
+
+        <!-- ORDER SERVICE -->
+        <rect x="300" y="50" width="90" height="56" rx="8" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+        <text x="345" y="72" text-anchor="middle" font-size="18">🧾</text>
+        <text x="345" y="90" text-anchor="middle" font-size="10" font-weight="700" fill="#5b21b6">Order Service</text>
+        <text x="345" y="102" text-anchor="middle" font-size="9" fill="#6b7280">Registers orders</text>
+
+        <!-- ETA SERVICE -->
+        <rect x="300" y="140" width="90" height="60" rx="8" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+        <text x="345" y="163" text-anchor="middle" font-size="18">⏱️</text>
+        <text x="345" y="181" text-anchor="middle" font-size="10" font-weight="700" fill="#5b21b6">ETA Service</text>
+        <text x="345" y="193" text-anchor="middle" font-size="9" fill="#6b7280">Calls ML model</text>
+
+        <!-- FEATURE STORE -->
+        <rect x="300" y="230" width="90" height="56" rx="8" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+        <text x="345" y="252" text-anchor="middle" font-size="18">📦</text>
+        <text x="345" y="270" text-anchor="middle" font-size="10" font-weight="700" fill="#5b21b6">Feature Store</text>
+        <text x="345" y="282" text-anchor="middle" font-size="9" fill="#6b7280">Cached features</text>
+
+        <!-- ML MODEL -->
+        <rect x="450" y="110" width="95" height="68" rx="8" fill="#ecfdf5" stroke="#d1fae5" stroke-width="1.5"/>
+        <text x="497" y="135" text-anchor="middle" font-size="18">🧠</text>
+        <text x="497" y="153" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">ETA ML Model</text>
+        <text x="497" y="165" text-anchor="middle" font-size="9" fill="#6b7280">Last trained: 8mo</text>
+        <!-- Red gap indicator -->
+        <circle cx="537" cy="113" r="7" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+        <text x="537" y="117" text-anchor="middle" font-size="9" font-weight="800" fill="#dc2626">!</text>
+
+        <!-- DATABASE -->
+        <rect x="450" y="220" width="95" height="56" rx="8" fill="#ecfdf5" stroke="#d1fae5" stroke-width="1.5"/>
+        <text x="497" y="242" text-anchor="middle" font-size="18">🗄️</text>
+        <text x="497" y="260" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">PostgreSQL</text>
+        <text x="497" y="272" text-anchor="middle" font-size="9" fill="#6b7280">Order + rider data</text>
+
+        <!-- WEATHER API (external, missing) -->
+        <rect x="610" y="50" width="95" height="56" rx="8" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="657" y="72" text-anchor="middle" font-size="18">🌧️</text>
+        <text x="657" y="90" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e">Weather API</text>
+        <text x="657" y="102" text-anchor="middle" font-size="9" fill="#b45309">Not integrated</text>
+        <circle cx="697" cy="53" r="7" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+        <text x="697" y="57" text-anchor="middle" font-size="9" font-weight="800" fill="#dc2626">!</text>
+
+        <!-- TRAFFIC API (external, missing) -->
+        <rect x="610" y="155" width="95" height="56" rx="8" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="657" y="177" text-anchor="middle" font-size="18">🚦</text>
+        <text x="657" y="195" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e">Traffic API</text>
+        <text x="657" y="207" text-anchor="middle" font-size="9" fill="#b45309">Not integrated</text>
+        <circle cx="697" cy="158" r="7" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+        <text x="697" y="162" text-anchor="middle" font-size="9" font-weight="800" fill="#dc2626">!</text>
+
+        <!-- RESTAURANT SIGNAL (external, missing) -->
+        <rect x="610" y="260" width="95" height="56" rx="8" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="657" y="282" text-anchor="middle" font-size="18">🍳</text>
+        <text x="657" y="300" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e">Kitchen Signal</text>
+        <text x="657" y="312" text-anchor="middle" font-size="9" fill="#b45309">No live feed</text>
+        <circle cx="697" cy="263" r="7" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+        <text x="697" y="267" text-anchor="middle" font-size="9" font-weight="800" fill="#dc2626">!</text>
+
+        <!-- ARROWS: normal flow -->
+        <line x1="110" y1="158" x2="158" y2="158" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="250" y1="150" x2="298" y2="100" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="250" y1="160" x2="298" y2="163" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="250" y1="170" x2="298" y2="245" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="390" y1="170" x2="448" y2="150" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="390" y1="258" x2="448" y2="250" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="345" y1="200" x2="345" y2="228" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- ARROWS: missing integrations (dashed red) -->
+        <line x1="545" y1="140" x2="608" y2="78" stroke="#fca5a5" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-red)"/>
+        <line x1="545" y1="155" x2="608" y2="183" stroke="#fca5a5" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-red)"/>
+        <line x1="545" y1="168" x2="608" y2="288" stroke="#fca5a5" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-red)"/>
+
+        <!-- Labels on arrows -->
+        <text x="130" y="150" font-size="9" fill="#9ca3af">order req</text>
+        <text x="263" y="128" font-size="9" fill="#9ca3af">register</text>
+        <text x="263" y="156" font-size="9" fill="#9ca3af">ETA req</text>
+        <text x="400" y="156" font-size="9" fill="#9ca3af">predict</text>
+        <text x="575" y="110" font-size="9" fill="#fca5a5">missing</text>
+        <text x="560" y="155" font-size="9" fill="#fca5a5">missing</text>
+        <text x="555" y="210" font-size="9" fill="#fca5a5">missing</text>
+      </svg>
+    </div>
+
+    <!-- COMPONENT TABS -->
+    <div class="comp-tabs">
+      <button class="ctab" id="tab0" onclick="showComp(0)">📱 Mobile App</button>
+      <button class="ctab" id="tab1" onclick="showComp(1)">🔀 API Gateway</button>
+      <button class="ctab" id="tab2" onclick="showComp(2)">⏱️ ETA Service</button>
+      <button class="ctab" id="tab3" onclick="showComp(3)">🧠 ML Model</button>
+      <button class="ctab" id="tab4" onclick="showComp(4)">📦 Feature Store</button>
+      <button class="ctab" id="tab5" onclick="showComp(5)">🌧️ Missing Signals</button>
+    </div>
+
+    <!-- COMPONENT DETAIL -->
+    <div class="comp-detail" id="compDetail"></div>
+  </div>
+
+  <!-- REQUEST FLOW TRACE -->
+  <div class="flow-wrap">
+    <div class="flow-hdr">
+      <span class="flow-hdr-title">Request Flow — Trace an ETA Call End to End</span>
+      <span style="font-size:11.5px;color:var(--mu)">Click any stage to inspect it</span>
+    </div>
+    <div class="flow-steps" id="flowSteps"></div>
+    <div class="fstep-detail" id="fstepDetail"></div>
+  </div>
+
+  <!-- UNLOCK GATE FOR QUESTIONS -->
+  <div class="unlock-wrap" id="unlockWrap">
+    <div>
+      <div class="unlock-msg">Read all 6 components to unlock the questions.</div>
+      <div class="comp-read-count" id="compReadCount" style="margin-top:3px">0 / 6 components explored</div>
+    </div>
+    <button class="bunlock" id="bUnlock" disabled onclick="unlockQuestions()">Unlock Questions →</button>
+  </div>
+
+  <!-- QUESTIONS -->
+  <div id="qSection" style="display:none">
+    <hr class="sep">
+    <div class="qs-lbl">🎤 Questions — Verbal Responses</div>
+    <p style="font-size:13px;color:var(--mu);margin-bottom:1rem;line-height:1.6">Reference specific components from the architecture in your answers. Use component names as shown in the diagram.</p>
+
+    <!-- Q1 -->
+    <div class="qcard">
+      <div class="qhdr"><div class="qn p" id="qn1">1</div><div class="qtext">Trace the path of a single ETA request through the architecture. Name every component it touches, what each one does with it, and where the current design fails.</div></div>
+      <div class="qbody op" id="qb1">
+        <div class="qhint"><div class="qhint-lbl">Architecture Reference</div>Start from <span class="arch-ref">📱 Mobile App</span>, move through <span class="arch-ref">🔀 API Gateway</span>, <span class="arch-ref">⏱️ ETA Service</span>, <span class="arch-ref">🧠 ML Model</span>, and back. Identify at least two failure points in the flow.</div>
+        <div class="vsec"><div class="vlbl">Record your answer</div><div class="vi">Name each component explicitly. Describe the failure at the ML Model and Feature Store layers.</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="brec" id="rb1" onclick="startRec(1)">● Start Recording</button><div class="rst" id="rs1"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt1">0:00</span><button class="bstp" onclick="stopRec(1)">■ Stop</button></div><div class="ast" id="as1"><div class="atic">✓</div><div><div class="attl">Recorded</div><div class="adur" id="ad1"></div><button class="brrec" onclick="reRec(1)">Re-record</button></div></div></div></div>
+        <button class="bnxt" id="nx1" onclick="nxt(1)" disabled>Next →</button>
+      </div>
+    </div>
+
+    <!-- Q2 -->
+    <div class="qcard">
+      <div class="qhdr" id="qr2" style="opacity:.4"><div class="qn p" id="qn2">2</div><div class="qtext">Three external signals are shown as "not integrated" in the architecture. For each one, explain what ETA error it causes when absent and what would need to change in the architecture to include it.</div></div>
+      <div class="qbody" id="qb2">
+        <div class="qhint"><div class="qhint-lbl">Architecture Reference</div>The three missing signals are <span class="arch-ref">🌧️ Weather API</span>, <span class="arch-ref">🚦 Traffic API</span>, and <span class="arch-ref">🍳 Kitchen Signal</span>. For each: what ETA error does absence cause? Where in the architecture would you add it?</div>
+        <div class="vsec"><div class="vlbl">Record your answer</div><div class="vi">Cover all three. Explain both the error and the integration point for each.</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="brec" id="rb2" onclick="startRec(2)">● Start Recording</button><div class="rst" id="rs2"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt2">0:00</span><button class="bstp" onclick="stopRec(2)">■ Stop</button></div><div class="ast" id="as2"><div class="atic">✓</div><div><div class="attl">Recorded</div><div class="adur" id="ad2"></div><button class="brrec" onclick="reRec(2)">Re-record</button></div></div></div></div>
+        <button class="bnxt" id="nx2" onclick="nxt(2)" disabled>Next →</button>
+      </div>
+    </div>
+
+    <!-- Q3 -->
+    <div class="qcard">
+      <div class="qhdr" id="qr3" style="opacity:.4"><div class="qn p" id="qn3">3</div><div class="qtext">The ML Model is called once at order time and never again. Describe how the architecture would need to change to support live ETA updates after the order is placed.</div></div>
+      <div class="qbody" id="qb3">
+        <div class="qhint"><div class="qhint-lbl">Architecture Reference</div>The <span class="arch-ref">⏱️ ETA Service</span> currently makes one call to <span class="arch-ref">🧠 ML Model</span>. What would a streaming update mechanism look like? What new component or pattern would you add?</div>
+        <div class="vsec"><div class="vlbl">Record your answer</div><div class="vi">Describe the architectural change required. Name what you would add and where it fits in the flow.</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="brec" id="rb3" onclick="startRec(3)">● Start Recording</button><div class="rst" id="rs3"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt3">0:00</span><button class="bstp" onclick="stopRec(3)">■ Stop</button></div><div class="ast" id="as3"><div class="atic">✓</div><div><div class="attl">Recorded</div><div class="adur" id="ad3"></div><button class="brrec" onclick="reRec(3)">Re-record</button></div></div></div></div>
+        <button class="bnxt" id="nx3" onclick="nxt(3)" disabled>Next →</button>
+      </div>
+    </div>
+
+    <!-- Q4 -->
+    <div class="qcard">
+      <div class="qhdr" id="qr4" style="opacity:.4"><div class="qn p" id="qn4">4</div><div class="qtext">The Feature Store caches pre-computed features. Explain what a cold-start problem is in this context and what the Feature Store would need to contain for a new restaurant to get a reasonable ETA.</div></div>
+      <div class="qbody" id="qb4">
+        <div class="qhint"><div class="qhint-lbl">Architecture Reference</div>The <span class="arch-ref">📦 Feature Store</span> feeds features to the <span class="arch-ref">🧠 ML Model</span>. New restaurants have no entries in it. What is the fallback today? What would an improved fallback look like?</div>
+        <div class="vsec"><div class="vlbl">Record your answer</div><div class="vi">Define cold-start in this exact context. Propose what the Feature Store should hold for new restaurants.</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="brec" id="rb4" onclick="startRec(4)">● Start Recording</button><div class="rst" id="rs4"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt4">0:00</span><button class="bstp" onclick="stopRec(4)">■ Stop</button></div><div class="ast" id="as4"><div class="atic">✓</div><div><div class="attl">Recorded</div><div class="adur" id="ad4"></div><button class="brrec" onclick="reRec(4)">Re-record</button></div></div></div></div>
+        <button class="bnxt" id="nx4" onclick="nxt(4)" disabled>Next →</button>
+      </div>
+    </div>
+
+    <!-- Q5 -->
+    <div class="qcard">
+      <div class="qhdr" id="qr5" style="opacity:.4"><div class="qn p" id="qn5">5</div><div class="qtext">Propose a redesigned version of this architecture that adds a rule-based baseline layer, a real-time adjustment layer, and a fallback path when signals are unavailable.</div></div>
+      <div class="qbody" id="qb5">
+        <div class="qhint"><div class="qhint-lbl">Architecture Reference</div>You must describe where each layer sits in relation to existing components. Which components would the rule layer bypass? Where would the real-time adjustment layer pull signals from? What triggers the fallback?</div>
+        <div class="vsec"><div class="vlbl">Record your answer</div><div class="vi">Describe your redesign using component names from the diagram. Cover all three layers and the fallback path.</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="brec" id="rb5" onclick="startRec(5)">● Start Recording</button><div class="rst" id="rs5"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt5">0:00</span><button class="bstp" onclick="stopRec(5)">■ Stop</button></div><div class="ast" id="as5"><div class="atic">✓</div><div><div class="attl">Recorded</div><div class="adur" id="ad5"></div><button class="brrec" onclick="reRec(5)">Re-record</button></div></div></div></div>
+        <button class="bnxt" id="nx5" onclick="nxt(5)" disabled>Submit All ✓</button>
+      </div>
+    </div>
+
+    <div class="done" id="donebanner">
+      <h3>🎉 All Answers Recorded</h3>
+      <p>You have completed the Architecture-Aware case study.<br>Your verbal responses are ready for review.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── COMPONENT DATA ───────────────────────────────────────────────────
+const COMPS = [
+  {
+    icon:'📱', name:'Mobile App', role:'Frontend — User Layer', owns:'Product / Frontend Team', ownsClass:'owns-eng',
+    body:'The Mobile App is the interface through which users place orders and see the ETA. It calls the API Gateway to place an order and receives a single ETA value in the response. There is no mechanism to receive live ETA updates after the order is placed — the number shown is static for the lifetime of the order.',
+    props:['React Native','Single ETA call','No live update channel'],
+    gap:'No streaming connection exists from the backend to the app. ETA updates during delivery require a WebSocket or push notification layer, which does not exist in the current architecture.'
+  },
+  {
+    icon:'🔀', name:'API Gateway', role:'Routing — Backend Layer', owns:'Infrastructure Team', ownsClass:'owns-infra',
+    body:'The API Gateway routes all inbound requests from the mobile app to the correct backend service. For an ETA request, it routes to the ETA Service. It performs authentication, rate limiting, and request transformation. It does not compute or modify the ETA value itself.',
+    props:['Auth + rate limiting','Routes to ETA Service','No ETA logic'],
+    gap:'The API Gateway is functioning correctly and is not a source of ETA errors. It routes requests cleanly. No architectural gap here.'
+  },
+  {
+    icon:'⏱️', name:'ETA Service', role:'Core Logic — Backend Layer', owns:'Backend Engineering', ownsClass:'owns-eng',
+    body:'The ETA Service receives the order request, pulls features from the Feature Store, and makes a single call to the ML Model to get a raw ETA prediction. It applies a small post-processing rule layer (e.g. a buffer for known slow zones) before returning the final ETA to the app. The model is called once and the result is not updated after that.',
+    props:['Single-shot ML call','Basic post-processing','No re-computation'],
+    gap:'The ETA Service calls the model once and never re-evaluates. There is no mechanism to feed live traffic or weather signals into it after the initial prediction. Any real-time adjustment layer would be added here.'
+  },
+  {
+    icon:'🧠', name:'ETA ML Model', role:'Prediction — Data Layer', owns:'Data Science Team', ownsClass:'owns-data',
+    body:'The ML Model takes structured features from the Feature Store and outputs a predicted delivery time in minutes. It was trained on 8 months of historical order data. The model does not receive weather, live traffic, or real-time kitchen load as input features. New restaurants added in the last 3 months have no historical record in the training data, causing the model to fall back to category-level averages.',
+    props:['Last trained: 8 months ago','Inputs: distance, avg speed, avg prep time','No weather / traffic features','Cold-start on new restaurants'],
+    gap:'Model staleness and missing input features are the primary root causes of ETA errors. The model has not been retrained since platform expansion into new cities. Cold-start failures affect all restaurants added in the last 3 months.'
+  },
+  {
+    icon:'📦', name:'Feature Store', role:'Data Serving — Data Layer', owns:'Data Engineering', ownsClass:'owns-data',
+    body:'The Feature Store holds pre-computed, cached features that the ETA Service passes to the ML Model. Features are computed in nightly batch jobs and cached for 24 hours. Available features include: distance, zone-level average travel speed, restaurant category, and restaurant-level average prep time (populated only for restaurants with ≥ 30 historical orders).',
+    props:['Nightly batch updates','24-hour TTL on features','Blank entries for new restaurants'],
+    gap:'New restaurants with fewer than 30 historical orders have empty or category-level feature entries. Live signals such as current kitchen queue depth or real-time rider location are not stored here — the Feature Store only contains historical averages.'
+  },
+  {
+    icon:'🌧️', name:'Missing Signals (3)', role:'External Data — Not Integrated', owns:'No owner assigned', ownsClass:'owns-infra',
+    body:'Three external data signals are available but not connected to the ETA pipeline: (1) Weather API — available via vendor stack, provides rain intensity and forecast; currently not a model feature. (2) Real-time Traffic API — available via third-party, provides zone-level congestion; currently not integrated due to infrastructure cost. (3) Restaurant Kitchen Signal — no live feed exists; restaurants have no mechanism to report current order queue depth to the platform.',
+    props:['Weather API: available, not used','Traffic API: available, requires infra work','Kitchen feed: no mechanism exists'],
+    gap:'All three signals are either available and unused, or structurally absent. Integrating Weather and Traffic into the Feature Store as real-time features would require a streaming pipeline. Kitchen signals require a new data contract with restaurant partners.'
+  }
+];
+
+const FLOW = [
+  {num:'01',comp:'Mobile App',action:'User taps "Place Order"',detail:'The app sends an order payload (cart, user location, restaurant ID) to the API Gateway.',broken:false},
+  {num:'02',comp:'API Gateway',action:'Routes to Order + ETA Service',detail:'API Gateway authenticates the request and fans it out: Order Service receives the full order, ETA Service receives a lightweight ETA request.',broken:false},
+  {num:'03',comp:'Feature Store',action:'Serves cached features',detail:'ETA Service queries the Feature Store for pre-computed features: distance, avg travel speed, avg prep time for this restaurant.',broken:true,gap:'If the restaurant was added in the last 3 months, the Feature Store returns category-level defaults. Restaurant-specific behaviour is unknown to the model.'},
+  {num:'04',comp:'ETA ML Model',action:'Predicts delivery time',detail:'Model receives features and outputs a raw ETA. No weather, traffic, or live kitchen data is included as input.',broken:true,gap:'Model was last trained 8 months ago. It has never seen data from 6 of the platform\'s current cities. Its travel speed baselines pre-date the monsoon season.'},
+  {num:'05',comp:'ETA Service',action:'Post-processes and returns',detail:'ETA Service applies a small static buffer (hardcoded +2 min for known slow zones) and returns the final ETA value to the API Gateway.',broken:false},
+  {num:'06',comp:'Mobile App',action:'Displays static ETA',detail:'App shows the ETA to the user. No mechanism exists to update this number if real-world conditions change after placement.',broken:true,gap:'ETA is frozen at placement time. Rider delays, rain events, and restaurant backlogs that occur after order placement are invisible to the user.'}
+];
+
+const compRead = new Set();
+let activeFlow = null;
+const T = {}, A = {};
+
+function showComp(i) {
+  const c = COMPS[i];
+  compRead.add(i);
+  document.querySelectorAll('.ctab').forEach((t, j) => {
+    t.classList.toggle('sel', j === i);
+  });
+  const gapHtml = c.gap ? `<div class="cd-gap"><div class="cd-gap-lbl">⚡ Known gap</div>${c.gap}</div>` : '';
+  const propsHtml = c.props.map(p => `<span class="cd-prop">${p}</span>`).join('');
+  document.getElementById('compDetail').className = 'comp-detail show';
+  document.getElementById('compDetail').innerHTML = `
+    <div class="cd-hdr">
+      <div class="cd-icon">${c.icon}</div>
+      <div><div class="cd-name">${c.name}</div><div class="cd-role">${c.role}</div></div>
+      <span class="cd-owns ${c.ownsClass}">${c.owns}</span>
+    </div>
+    <div class="cd-body">${c.body}</div>
+    <div class="cd-props">${propsHtml}</div>
+    ${gapHtml}
+  `;
+  updateGate();
+}
+
+function updateGate() {
+  for (let i = 0; i < 6; i++) {
+    document.getElementById('gp' + i).classList.toggle('on', compRead.has(i));
+  }
+  document.getElementById('gateLbl').textContent = compRead.size + ' / 6 read';
+  document.getElementById('compReadCount').textContent = compRead.size + ' / 6 components explored';
+  document.getElementById('bUnlock').disabled = compRead.size < 6;
+}
+
+function unlockQuestions() {
+  document.getElementById('unlockWrap').style.display = 'none';
+  document.getElementById('qSection').style.display = 'block';
+  document.getElementById('qSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+// Render flow steps
+function renderFlow() {
+  const container = document.getElementById('flowSteps');
+  FLOW.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = 'fstep';
+    div.style.marginRight = i < FLOW.length - 1 ? '24px' : '0';
+    const inner = document.createElement('div');
+    inner.className = 'fstep-inner' + (s.broken ? ' broken' : '');
+    inner.onclick = () => showFlowStep(i, inner);
+    inner.innerHTML = `<div class="fs-num">${s.num}</div><div class="fs-comp">${s.comp}</div><div class="fs-action">${s.action}</div>`;
+    div.appendChild(inner);
+    container.appendChild(div);
+  });
+}
+
+function showFlowStep(i, el) {
+  document.querySelectorAll('.fstep-inner').forEach(e => e.classList.remove('hl'));
+  el.classList.add('hl');
+  const s = FLOW[i];
+  const gapHtml = s.gap ? `<div class="fd-gap"><div class="fd-gap-lbl">⚡ Gap at this stage</div>${s.gap}</div>` : '';
+  const detail = document.getElementById('fstepDetail');
+  detail.className = 'fstep-detail show';
+  detail.innerHTML = `<div class="fd-lbl">${s.comp} — ${s.action}</div><div class="fd-body">${s.detail}</div>${gapHtml}`;
+}
+
+function startRec(i) {
+  document.getElementById('rb' + i).style.display = 'none';
+  document.getElementById('rs' + i).style.display = 'flex';
+  let s = 0;
+  T[i] = setInterval(() => {
+    s++;
+    const m = Math.floor(s / 60), sc = s % 60;
+    document.getElementById('rt' + i).textContent = m + ':' + (sc < 10 ? '0' : '') + sc;
+  }, 1000);
+}
+function stopRec(i) {
+  clearInterval(T[i]);
+  const dur = document.getElementById('rt' + i).textContent;
+  document.getElementById('rs' + i).style.display = 'none';
+  document.getElementById('as' + i).style.display = 'flex';
+  document.getElementById('ad' + i).textContent = 'Duration: ' + dur;
+  A[i] = true;
+  document.getElementById('nx' + i).disabled = false;
+}
+function reRec(i) {
+  document.getElementById('as' + i).style.display = 'none';
+  document.getElementById('rb' + i).style.display = 'flex';
+  document.getElementById('rt' + i).textContent = '0:00';
+  A[i] = false;
+  document.getElementById('nx' + i).disabled = true;
+}
+function nxt(i) {
+  if (!A[i]) return;
+  document.getElementById('qn' + i).className = 'qn d';
+  document.getElementById('qn' + i).textContent = '✓';
+  document.getElementById('qb' + i).classList.remove('op');
+  const n = i + 1;
+  if (n > 5) {
+    document.getElementById('donebanner').style.display = 'block';
+    document.getElementById('donebanner').scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  const r = document.getElementById('qr' + n);
+  if (r) r.style.opacity = '1';
+  document.getElementById('qb' + n).classList.add('op');
+  document.getElementById('qb' + n).scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+renderFlow();
+</script>
+</body>
+</html>

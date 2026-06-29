@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intermediate — ETA System: Stakeholder Perspectives</title>
+<style>
+  :root{--ac:#0891b2;--acl:#ecfeff;--acb:#a5f3fc;--ok:#16a34a;--okl:#f0fdf4;--erd:#dc2626;--erl:#fef2f2;--bd:#e5e7eb;--bg:#f9fafb;--mu:#6b7280}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:#111}
+  .hdr{background:var(--ac);color:#fff;padding:1.5rem 2rem}
+  .badge{display:inline-block;background:rgba(255,255,255,.18);font-size:10px;font-weight:700;letter-spacing:.8px;padding:2px 10px;border-radius:20px;text-transform:uppercase;margin-bottom:8px}
+  .hdr h1{font-size:17px;font-weight:600;margin-bottom:3px}
+  .hdr p{font-size:12px;opacity:.65}
+  .hdr-right{text-align:right}
+  .rpips{display:flex;gap:5px;justify-content:flex-end;margin-bottom:4px}
+  .rp{width:28px;height:6px;border-radius:3px;background:rgba(255,255,255,.2);transition:background .3s}
+  .rp.on{background:#fff}
+  .wrap{max-width:780px;margin:2rem auto;padding:0 1.25rem 4rem}
+  .scene{background:#fff;border:1px solid var(--bd);border-radius:10px;margin-bottom:1rem;padding:1.25rem}
+  .scene-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--mu);margin-bottom:6px}
+  .scene-txt{font-size:13.5px;line-height:1.72;color:#374151}
+  .task{background:var(--acl);border:1px solid var(--acb);border-radius:8px;padding:1rem 1.2rem;margin-bottom:1.25rem}
+  .task-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--ac);margin-bottom:5px}
+  .task-txt{font-size:13.5px;color:#164e63;line-height:1.62}
+  .sh-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:1.25rem}
+  .shc{background:#fff;border:1.5px solid var(--bd);border-radius:9px;padding:.85rem .5rem;cursor:pointer;text-align:center;transition:all .2s}
+  .shc:hover{border-color:var(--ac);background:var(--acl)}
+  .shc.sel{border-color:var(--ac);background:var(--acl)}
+  .shc.rd{border-color:#86efac}
+  .av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;margin:0 auto 6px}
+  .sh-role{font-size:10px;color:var(--mu);margin-bottom:2px}
+  .sh-name{font-size:12.5px;font-weight:600;color:#111}
+  .sh-stat{font-size:10px;color:#9ca3af;margin-top:3px}
+  .acc-panel{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:1.25rem;min-height:130px;margin-bottom:1rem}
+  .acc-hdr{display:flex;align-items:center;gap:10px;margin-bottom:1rem}
+  .acc-av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0}
+  .acc-name{font-size:14px;font-weight:600;color:#111}
+  .acc-role{font-size:11.5px;color:var(--mu)}
+  .acc-txt{font-size:13.5px;line-height:1.72;color:#374151}
+  .acc-tag{font-size:10px;padding:2px 9px;border-radius:20px;font-weight:600;margin-left:auto}
+  .conflict{background:#fff7ed;border:1.5px solid #fed7aa;border-radius:9px;padding:1rem 1.25rem;margin-bottom:1rem;display:none}
+  .conflict-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#c2410c;margin-bottom:.75rem;display:flex;align-items:center;justify-content:space-between}
+  .cf-row{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #fde68a;font-size:13px}
+  .cf-row:last-child{border-bottom:none;padding-bottom:0}
+  .cf-vs{font-size:10px;font-weight:700;background:#fed7aa;color:#c2410c;padding:2px 7px;border-radius:20px;white-space:nowrap;flex-shrink:0}
+  .cf-txt{color:#555;line-height:1.55}
+  .syn{background:var(--okl);border:1.5px solid #86efac;border-radius:10px;padding:1.25rem;display:none;margin-bottom:1rem}
+  .syn-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--ok);margin-bottom:.75rem}
+  .syn-txt{font-size:13.5px;color:#14532d;line-height:1.72}
+  .unlock-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:8px}
+  .unlock-msg{font-size:13px;color:var(--mu)}
+  .sep{border:none;border-top:1px solid #f0f0f0;margin:1rem 0}
+  .qbox{background:var(--acl);border:1px solid var(--acb);border-radius:8px;padding:1rem 1.2rem;margin-bottom:.9rem}
+  .qlbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--ac);margin-bottom:6px}
+  .qtxt{font-size:14px;color:#164e63;line-height:1.62;font-weight:500}
+  .vsec{border:1.5px dashed var(--bd);border-radius:8px;padding:1rem 1.2rem}
+  .vlbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--mu);margin-bottom:7px}
+  .vi{font-size:12.5px;color:var(--mu);margin-bottom:11px;line-height:1.5}
+  .brec{background:var(--ac);color:#fff;border:none;padding:.58rem 1.2rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .brec:hover{opacity:.88}
+  .bstp{background:#dc2626;color:#fff;border:none;padding:.58rem 1.2rem;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .rst{display:none;align-items:center;gap:10px;flex-wrap:wrap}
+  .rdot{width:10px;height:10px;border-radius:50%;background:#dc2626;animation:p 1s infinite}
+  @keyframes p{0%,100%{opacity:1}50%{opacity:.25}}
+  .rtm{font-size:14px;font-weight:700;color:#dc2626;font-family:monospace;min-width:38px}
+  .rlb{font-size:13px;color:#dc2626}
+  .ast{display:none;align-items:flex-start;gap:10px;background:var(--okl);border:1px solid #bbf7d0;border-radius:7px;padding:.85rem .9rem}
+  .atic{font-size:18px;line-height:1}
+  .attl{font-size:13px;font-weight:600;color:var(--ok);margin-bottom:2px}
+  .adur{font-size:11.5px;color:#4ade80;margin-bottom:6px}
+  .brrec{background:none;border:1px solid #86efac;color:var(--ok);padding:3px 9px;border-radius:5px;font-size:11px;cursor:pointer;font-weight:500}
+  .bsyn{background:var(--ac);color:#fff;border:none;padding:.62rem 1.4rem;border-radius:8px;font-size:13.5px;font-weight:600;cursor:pointer}
+  .bsyn:disabled{background:#d1d5db;cursor:not-allowed}
+  .bsyn:not(:disabled):hover{opacity:.88}
+  .done{background:var(--okl);border:1.5px solid #86efac;border-radius:10px;padding:1.5rem;text-align:center;display:none;margin-top:1rem}
+  .done h3{font-size:16px;color:var(--ok);margin-bottom:6px}
+  .done p{font-size:13px;color:#166534;line-height:1.65}
+  .rc{font-size:13px;color:var(--mu)}
+  .hl{background:#fef9c3;border-left:3px solid #fbbf24;padding:.65rem .9rem;border-radius:0 6px 6px 0;font-size:13px;color:#78350f;line-height:1.6;margin:.75rem 0}
+  .synq-wrap{display:none}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+    <div>
+      <div class="badge">Intermediate Level · Multi-Perspective</div>
+      <h1>ETA System Failure — Stakeholder Accounts</h1>
+      <p>Food Tech Platform &nbsp;·&nbsp; System Design &nbsp;·&nbsp; Cross-Team Analysis</p>
+    </div>
+    <div class="hdr-right">
+      <div style="font-size:11px;opacity:.6;margin-bottom:5px">Perspectives read</div>
+      <div class="rpips"><div class="rp" id="rp0"></div><div class="rp" id="rp1"></div><div class="rp" id="rp2"></div><div class="rp" id="rp3"></div><div class="rp" id="rp4"></div></div>
+      <div style="font-size:11px;opacity:.6" id="rcnt">0 of 5 read</div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="scene">
+    <div class="scene-lbl">Incident Brief</div>
+    <div class="scene-txt">The food delivery platform's ETA accuracy rate dropped to 54% last month — meaning nearly half of all deliveries arrived outside the predicted window. The product, engineering, data science, support, and operations teams each ran their own post-mortem. Their findings do not fully agree. Your task is to read all five accounts, identify where they conflict, and build a single explanation of what is actually happening.</div>
+  </div>
+  <div class="task">
+    <div class="task-lbl">Your Task</div>
+    <div class="task-txt">Read each stakeholder's account. After reading all five, identify the key conflicts and record your unified explanation of why ETA accuracy is failing across the platform.</div>
+  </div>
+
+  <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--mu);margin-bottom:8px">Select a stakeholder to read their account</div>
+  <div class="sh-grid">
+    <div class="shc" id="shc0" onclick="read(0)"><div class="av" style="background:#dbeafe;color:#1d4ed8">PM</div><div class="sh-role">Product</div><div class="sh-name">Priya</div><div class="sh-stat" id="sst0">Not read</div></div>
+    <div class="shc" id="shc1" onclick="read(1)"><div class="av" style="background:#d1fae5;color:#065f46">BE</div><div class="sh-role">Backend Eng</div><div class="sh-name">Ravi</div><div class="sh-stat" id="sst1">Not read</div></div>
+    <div class="shc" id="shc2" onclick="read(2)"><div class="av" style="background:#ede9fe;color:#5b21b6">DS</div><div class="sh-role">Data Science</div><div class="sh-name">Sofia</div><div class="sh-stat" id="sst2">Not read</div></div>
+    <div class="shc" id="shc3" onclick="read(3)"><div class="av" style="background:#fff7ed;color:#c2410c">RD</div><div class="sh-role">Rider Ops</div><div class="sh-name">Arjun</div><div class="sh-stat" id="sst3">Not read</div></div>
+    <div class="shc" id="shc4" onclick="read(4)"><div class="av" style="background:#fce7f3;color:#9d174d">RS</div><div class="sh-role">Restaurant</div><div class="sh-name">Mehmet</div><div class="sh-stat" id="sst4">Not read</div></div>
+  </div>
+
+  <div class="acc-panel" id="accpanel">
+    <div style="text-align:center;padding:1.75rem 0;color:#9ca3af;font-size:13px;font-style:italic">Click a stakeholder card above to read their account</div>
+  </div>
+
+  <div class="conflict" id="cfpanel">
+    <div class="conflict-lbl"><span>⚠ Conflicts detected</span><span id="cfcnt" style="font-size:11px;background:#fed7aa;color:#c2410c;padding:2px 8px;border-radius:20px"></span></div>
+    <div id="cflist"></div>
+  </div>
+
+  <div class="unlock-row">
+    <div class="unlock-msg" id="umsg">Read all 5 perspectives to unlock the synthesis question.</div>
+    <button class="bsyn" id="bsyn" onclick="showSyn()" disabled>Build Unified View</button>
+  </div>
+
+  <div class="syn" id="synpanel">
+    <div class="syn-lbl">✓ Unified Explanation — System-Level Root Cause</div>
+    <div class="syn-txt">The ETA failure is the result of three disconnected problems compounding each other. First, the prediction model uses fixed historical averages for both prep time and travel speed — Sofia confirmed the model has not been retrained in 8 months and weather plus peak-hour signals exist in logs but are unused. Second, the ETA is computed once at order time and never updated, so real-world deviations that Arjun sees during delivery are invisible to the user. Third, the restaurant side of the equation (Mehmet's kitchen load) is not captured anywhere — it is known by the restaurant but not communicated to the platform. Ravi is correct that adding a live traffic feed requires new infrastructure, but Sofia's point that the training data issue can be fixed without that is also valid. The conflict between fixing prediction accuracy at order time versus fixing real-time update during delivery is not a disagreement — both are needed at different system stages. Priya's 23% cancellation increase is the downstream symptom of all three gaps combining.</div>
+  </div>
+
+  <div class="synq-wrap" id="synqwrap">
+    <hr class="sep">
+    <div class="qbox">
+      <div class="qlbl">🎤 Question 5 — Synthesis Response</div>
+      <div class="qtxt">After reading all five accounts, explain in your own words what is really causing the ETA system to fail. Where do the stakeholders agree, where do they conflict, and what single explanation accounts for all of their observations?</div>
+    </div>
+    <div class="vsec">
+      <div class="vlbl">Record your synthesis answer</div>
+      <div class="vi">Address at least three stakeholder accounts in your response. Explain the conflicts you identified and how one underlying cause explains multiple perspectives.</div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button class="brec" id="rb5" onclick="startRec(5)">● Start Recording</button>
+        <div class="rst" id="rs5"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt5">0:00</span><button class="bstp" onclick="stopRec(5)">■ Stop</button></div>
+        <div class="ast" id="as5"><div class="atic">✓</div><div><div class="attl">Answer recorded</div><div class="adur" id="ad5"></div><button class="brrec" onclick="reRec(5)">Re-record</button></div></div>
+      </div>
+    </div>
+    <button class="bsyn" id="nxfin" onclick="finish()" disabled style="margin-top:1rem">Submit All Answers ✓</button>
+  </div>
+
+  <div class="done" id="donebanner">
+    <h3>🎉 All Answers Recorded</h3>
+    <p>You have completed the Intermediate ETA multi-perspective case study.<br>Your verbal responses have been recorded and are ready for review.</p>
+  </div>
+</div>
+
+<script>
+const SH=[
+  {name:'Priya',role:'Product Manager',av:'PM',bg:'#dbeafe',fc:'#1d4ed8',
+   body:'ETA accuracy dropped to 54% last month. Our cancellation rate is up 23% this quarter. Users see a number before placing an order and make decisions based on it — when that number is consistently wrong by 15 to 25 minutes, they stop trusting the platform. My priority is fixing the prediction at order placement time. The number shown before the order must be reliable.',
+   tag:'23% cancellation rise',tc:'#1d4ed8',tb:'#dbeafe',
+   q:'Priya is focused on the ETA shown before the order is placed. Explain what data and signals the system would need to make that pre-order ETA more reliable, based on what you have read.'},
+  {name:'Ravi',role:'Backend Engineer',av:'BE',bg:'#d1fae5',fc:'#065f46',
+   body:'Our current ETA model takes distance and average prep time as inputs. We do not have a real-time traffic feed integrated — adding one requires a third-party API contract, infrastructure work, and latency budget. I can confirm the model is called once at order time. There is no mechanism to update the ETA after that point. Adding real-time signals is not a one-sprint task.',
+   tag:'No real-time signals',tc:'#065f46',tb:'#d1fae5',
+   q:'Ravi says adding real-time traffic requires significant infrastructure work. But Sofia says the training data problem can be fixed without that. Explain the difference between these two fixes and which one you would prioritise first.'},
+  {name:'Sofia',role:'Data Scientist',av:'DS',bg:'#ede9fe',fc:'#5b21b6',
+   body:'The ETA model has not been retrained in 8 months. We have weather data, peak-hour patterns, and restaurant-level delay signals sitting in our event logs — none of it is being used as model features. New restaurants added in the last 3 months also have a cold-start problem: we have no historical behaviour for them, so the model defaults to category averages. That alone explains a significant portion of the error on new restaurant orders.',
+   tag:'8-month-old model',tc:'#5b21b6',tb:'#ede9fe',
+   q:'Sofia identifies two separate model problems: missing features and the cold-start issue for new restaurants. Explain each problem clearly and describe how you would address them in order of priority.'},
+  {name:'Arjun',role:'Delivery Rider',av:'RD',bg:'#fff7ed',fc:'#c2410c',
+   body:'When it rains, the app still shows the same ETA it showed when the order was placed. I am stuck in traffic and I can see the customer\'s frustration building in the chat. The ETA on their screen says I should have been there 10 minutes ago. The system never updates — even when I am clearly delayed, the customer sees the original number. They call support, they leave bad ratings, and it looks like my fault.',
+   tag:'ETA never updates',tc:'#c2410c',tb:'#fff7ed',
+   q:'Arjun describes a different failure mode than Priya — not the pre-order ETA, but the live ETA during delivery. Explain why these are two separate engineering problems and what each one requires to fix.'},
+  {name:'Mehmet',role:'Restaurant Owner',av:'RS',bg:'#fce7f3',fc:'#9d174d',
+   body:'On weekdays our kitchen runs fine. On weekends and Friday evenings our prep time triples — we have 3x the order volume hitting the same kitchen staff. The platform\'s system assigns us a flat 12-minute prep time based on our category. That number is wrong most of the time. We have no way to tell the platform that we are currently backed up. We receive complaints for delays that are partly our fault, but also partly because the ETA never accounted for our real load.',
+   tag:'Kitchen load not captured',tc:'#9d174d',tb:'#fce7f3',
+   q:'Mehmet says the platform assigns a fixed prep time that ignores kitchen load. Describe a mechanism that would let actual kitchen state feed into the ETA calculation, and explain what data or signal would be needed from the restaurant side.'}
+];
+const CONFLICTS=[
+  {cond:(r)=>r.has(1)&&r.has(2),vs:'Ravi vs Sofia',txt:'Ravi says adding real-time signals requires major infrastructure work. Sofia says unused data already exists in logs — the model simply has not been retrained. These are different types of fixes at different system layers.'},
+  {cond:(r)=>r.has(0)&&r.has(3),vs:'Priya vs Arjun',txt:'Priya wants to fix the ETA accuracy before order placement. Arjun wants the ETA to update during delivery when conditions change. Both are valid but they target different failure points in the system lifecycle.'},
+  {cond:(r)=>r.has(1)&&r.has(4),vs:'Ravi vs Mehmet',txt:'Ravi describes a system that calls the model once with no kitchen-state input. Mehmet confirms the platform has no mechanism to receive live kitchen load from restaurants — the gap is structural, not just a data problem.'},
+  {cond:(r)=>r.has(2)&&r.has(4),vs:'Sofia vs Mehmet',txt:'Sofia says restaurant-level delay signals exist in event logs. Mehmet says the restaurant has no way to report being backed up. The signals in logs are historical, not live — they cannot capture the current weekend rush Mehmet describes.'}
+];
+const readSet=new Set(),T={},A={};
+function read(i){
+  readSet.add(i);
+  document.querySelectorAll('.shc').forEach((c,j)=>{
+    c.classList.toggle('sel',j===i);
+    if(readSet.has(j))c.classList.add('rd');
+  });
+  const s=SH[i];
+  document.getElementById('accpanel').innerHTML=`<div class="acc-hdr"><div class="acc-av" style="background:${s.bg};color:${s.fc}">${s.av}</div><div class="flex-grow-1"><div class="acc-name">${s.name}</div><div class="acc-role">${s.role}</div></div><span class="acc-tag" style="background:${s.tb};color:${s.fc}">${s.tag}</span></div><div class="acc-txt">${s.body}</div><hr class="sep"><div class="qbox"><div class="qlbl">🎤 Question — Verbal Response</div><div class="qtxt">${s.q}</div></div><div class="vsec"><div class="vlbl">Record your answer</div><div class="vi">Speak your reasoning clearly. Reference specific details from this stakeholder's account.</div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="brec" id="rb${i}" onclick="startRec(${i})">● Start Recording</button><div class="rst" id="rs${i}"><div class="rdot"></div><span class="rlb">Recording</span><span class="rtm" id="rt${i}">0:00</span><button class="bstp" onclick="stopRec(${i})">■ Stop</button></div><div class="ast" id="as${i}"><div class="atic">✓</div><div><div class="attl">Answer recorded</div><div class="adur" id="ad${i}"></div><button class="brrec" onclick="reRec(${i})">Re-record</button></div></div></div></div>`;
+  document.querySelectorAll('[id^="sst"]').forEach((el,j)=>{if(readSet.has(j)){el.textContent=j===i?'Reading now':'Read ✓';el.style.color=j===i?'var(--ac)':'#86efac';}});
+  document.querySelectorAll('.rp').forEach((p,j)=>{p.classList.toggle('on',readSet.has(j));});
+  document.getElementById('rcnt').textContent=readSet.size+' of 5 read';
+  updateConflicts();
+  updateSynBtn();
+}
+function updateConflicts(){
+  const visible=CONFLICTS.filter(c=>c.cond(readSet));
+  if(!visible.length)return;
+  const cp=document.getElementById('cfpanel');cp.style.display='block';
+  document.getElementById('cfcnt').textContent=visible.length+' conflict'+(visible.length>1?'s':'');
+  document.getElementById('cflist').innerHTML=visible.map(c=>`<div class="cf-row"><span class="cf-vs">${c.vs}</span><span class="cf-txt">${c.txt}</span></div>`).join('');
+}
+function updateSynBtn(){
+  const allRead=readSet.size>=5;
+  document.getElementById('bsyn').disabled=!allRead;
+  document.getElementById('umsg').textContent=allRead?'All perspectives read — build the unified view.':`Read ${5-readSet.size} more to unlock.`;
+  document.getElementById('umsg').style.color=allRead?'var(--ok)':'var(--mu)';
+}
+function showSyn(){
+  document.getElementById('synpanel').style.display='block';
+  document.getElementById('synqwrap').style.display='block';
+  document.getElementById('synpanel').scrollIntoView({behavior:'smooth'});
+}
+function startRec(i){if(document.getElementById('rb'+i))document.getElementById('rb'+i).style.display='none';document.getElementById('rs'+i).style.display='flex';let s=0;T[i]=setInterval(()=>{s++;const m=Math.floor(s/60),sc=s%60;document.getElementById('rt'+i).textContent=m+':'+(sc<10?'0':'')+sc;},1000);}
+function stopRec(i){clearInterval(T[i]);const dur=document.getElementById('rt'+i).textContent;document.getElementById('rs'+i).style.display='none';document.getElementById('as'+i).style.display='flex';document.getElementById('ad'+i).textContent='Duration: '+dur;A[i]=true;if(i===5)document.getElementById('nxfin').disabled=false;}
+function reRec(i){document.getElementById('as'+i).style.display='none';if(document.getElementById('rb'+i))document.getElementById('rb'+i).style.display='flex';document.getElementById('rt'+i).textContent='0:00';A[i]=false;if(i===5)document.getElementById('nxfin').disabled=true;}
+function finish(){document.getElementById('donebanner').style.display='block';document.getElementById('donebanner').scrollIntoView({behavior:'smooth'});}
+</script>
+</body>
+</html>
